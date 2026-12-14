@@ -74,6 +74,8 @@ final class ApplePlanner {
     func connectReminders() async {
         guard !isWorking else { return }
         isWorking = true
+        lastMessage = nil
+        lastError = nil
         defer { isWorking = false }
         do {
             let granted = try await store.requestFullAccessToReminders()
@@ -109,6 +111,8 @@ final class ApplePlanner {
     func syncReminder(for taskID: String) async {
         guard !isWorking else { return }
         isWorking = true
+        lastMessage = nil
+        lastError = nil
         defer { isWorking = false }
 
         do {
