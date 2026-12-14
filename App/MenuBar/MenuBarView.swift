@@ -45,7 +45,7 @@ struct MenuBarView: View {
                 }
                 .frame(minWidth: 84, alignment: .leading)
             }
-            .help(preferences.trackingPaused ? "Click to resume tracking" : "Click to pause tracking")
+            .help(preferences.trackingPaused ? "Click to resume automatic tracking" : "Click to pause automatic tracking")
 
             Spacer()
             Button("Open Dashboard") {

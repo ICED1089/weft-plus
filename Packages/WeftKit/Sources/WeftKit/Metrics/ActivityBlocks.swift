@@ -19,7 +19,7 @@ public struct ActivityBlock: Identifiable {
     var key: String { Self.key(first) }
 
     static func key(_ segment: ActivitySegment) -> String {
-        "\(segment.bundleID)|\(segment.domain ?? "")|\(segment.categoryKey)"
+        "\(segment.bundleID)|\(segment.domain ?? "")|\(segment.categoryKey)|\(segment.browserTabID ?? "")"
     }
 
     /// Distinct, cleaned-up window titles, the ones looked at longest first.

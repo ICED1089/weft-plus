@@ -6,9 +6,11 @@ struct ActivityBlocksTests {
     let t0 = Date(timeIntervalSince1970: 1_700_000_000)
 
     func seg(_ startSecond: Double, _ seconds: Double, _ bundleID: String, title: String? = nil,
-             domain: String? = nil, category: String = "code", appName: String? = nil) -> ActivitySegment {
+             domain: String? = nil, category: String = "code", appName: String? = nil,
+             browserTabID: String? = nil, browserGroupPath: String? = nil) -> ActivitySegment {
         let context = ActivityContext(bundleID: bundleID, appName: appName ?? bundleID, title: title,
-                                      url: domain.map { "https://\($0)/" })
+                                      url: domain.map { "https://\($0)/" }, browserTabID: browserTabID,
+                                      browserGroupPath: browserGroupPath)
         let segment = ActivitySegment(context: context, start: t0 + startSecond, categoryKey: category, source: .builtin)
         segment.end = t0 + startSecond + seconds
         return segment
@@ -91,6 +93,15 @@ struct ActivityBlocksTests {
             seg(0, 120, "chrome", domain: "github.com"), seg(120, 120, "chrome", domain: "youtube.com", category: "entertainment"),
         ])
         #expect(blocks.count == 2)
+    }
+
+    @Test func differentArdiaTabsInTheSameSiteRemainSeparate() {
+        let blocks = ActivityBlocks.build([
+            seg(0, 120, "dev.ardia.browser", title: "ChatGPT", domain: "chatgpt.com", browserTabID: "tab-1", browserGroupPath: "Work / Research"),
+            seg(120, 120, "dev.ardia.browser", title: "ChatGPT", domain: "chatgpt.com", browserTabID: "tab-2", browserGroupPath: "Personal"),
+        ])
+        #expect(blocks.count == 2)
+        #expect(blocks.map { $0.first.browserTabID } == ["tab-1", "tab-2"])
     }
 
     @Test func idleGapSplitsBlocks() {

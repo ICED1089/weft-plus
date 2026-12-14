@@ -42,6 +42,8 @@ public final class ActivityTracker {
     @ObservationIgnored private var machine = TrackingStateMachine()
     @ObservationIgnored private var openSegment: ActivitySegment?
     @ObservationIgnored private let events = WindowEventObserver()
+    @ObservationIgnored private let ardiaEvents = ArdiaEventObserver()
+    @ObservationIgnored private let ardiaProvider = ArdiaBrowserProvider()
     @ObservationIgnored private var throttle = TitleChangeThrottle()
     @ObservationIgnored private var deferredTitle: (app: String, task: Task<Void, Never>)?
     @ObservationIgnored private var wakeTask: Task<Void, Never>?
@@ -74,6 +76,8 @@ public final class ActivityTracker {
         observePauseSetting()
         events.onEvent = { [weak self] event in self?.handle(event) }
         events.start()
+        ardiaEvents.onChange = { [weak self] in self?.sampleSoon() }
+        syncArdiaEvents()
         hadAccessibility = SystemProbe.isAccessibilityTrusted
         sampleSoon()
     }
@@ -85,6 +89,7 @@ public final class ActivityTracker {
         deferredTitle?.task.cancel()
         deferredTitle = nil
         events.stop()
+        ardiaEvents.stop()
         apply(machine.suspend(at: .now), category: nil)
         for (center, token) in observers { center.removeObserver(token) }
         observers.removeAll()
@@ -166,12 +171,19 @@ public final class ActivityTracker {
     private func observePauseSetting() {
         withObservationTracking {
             _ = preferences.trackingPaused
+            _ = preferences.trackBrowserURLs
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
+                self?.syncArdiaEvents()
                 self?.sampleSoon()
                 self?.observePauseSetting()
             }
         }
+    }
+
+    private func syncArdiaEvents() {
+        if !preferences.trackBrowserURLs { browserCache = nil }
+        ardiaEvents.setEnabled(isRunning && !preferences.trackingPaused && preferences.trackBrowserURLs)
     }
 
     // MARK: Sampling
@@ -261,10 +273,18 @@ public final class ActivityTracker {
               !preferences.excludedBundleIDs.contains(bundleID) else { return nil }
 
         // A terminal's animated status glyph ("✳ ", "◐ ") isn't a change of activity.
+        let appName = app.localizedName ?? bundleID
         var title = SystemProbe.focusedWindowTitle(pid: app.processIdentifier).map(ActivityBlock.stripStatusPrefix)
         var url: String?
+        var ardiaTab: ArdiaTabMetadata?
 
-        if BrowserURLScripts.isSupported(bundleID) {
+        if preferences.trackBrowserURLs, ArdiaBrowserProvider.isArdia(bundleID: bundleID, appName: appName) {
+            // Ardia's CLI omits private windows. If no active tab is returned, keep only generic
+            // app time rather than recording a potentially sensitive private-window title.
+            ardiaTab = await ardiaProvider.activeTab()
+            title = ardiaTab?.title
+            url = ardiaTab?.url.flatMap { ActivityContext.isWebURL($0) ? $0 : nil }
+        } else if preferences.trackBrowserURLs, BrowserURLScripts.isSupported(bundleID) {
             switch await browserURL(bundleID: bundleID, title: title) {
             case .privateWindow: return nil
             case .url(let value): url = ActivityContext.isWebURL(value) ? value : nil
@@ -279,8 +299,11 @@ public final class ActivityTracker {
         if preferences.urlHostOnly { url = url.map(ActivityContext.hostOnly) }
         if preferences.stripTitles { title = nil }
 
-        return ActivityContext(bundleID: bundleID, appName: app.localizedName ?? bundleID,
-                               title: title, url: url, domain: domain)
+        return ActivityContext(bundleID: bundleID, appName: appName,
+                               title: title, url: url, domain: domain,
+                               browserTabID: ardiaTab?.tabID, browserWindowID: ardiaTab?.windowID,
+                               browserProfileID: ardiaTab?.profileID, browserGroupPath: ardiaTab?.groupPath,
+                               browserSection: ardiaTab?.section)
     }
 
     /// Asks the browser only when the app or tab title changed; switching tabs or navigating

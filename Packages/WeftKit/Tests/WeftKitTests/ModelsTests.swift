@@ -10,6 +10,17 @@ struct ModelsTests {
                         start: Date(timeIntervalSince1970: 1_700_000_000 + startMinute * 60), categoryKey: "code", source: .builtin)
     }
 
+    @Test func segmentPreservesArdiaTabMetadata() {
+        let context = ActivityContext(
+            bundleID: "dev.ardia.browser", appName: "Ardia", title: "Research",
+            url: "https://chatgpt.com/c/123", browserTabID: "tab-1", browserWindowID: "window-1",
+            browserProfileID: "profile-work", browserGroupPath: "Work / Research", browserSection: "Pinned"
+        )
+        let segment = ActivitySegment(context: context, start: Date(), categoryKey: "research", source: .builtin)
+        #expect(segment.context == context)
+        #expect(segment.browserGroupPath == "Work / Research")
+    }
+
     @Test func segmentsSortByStart() {
         let segments = [segment(20, "a"), segment(0, "b"), segment(10, "c")]
         #expect(segments.sortedByStart().map(\.bundleID) == ["b", "c", "a"])

@@ -25,6 +25,8 @@ public final class Preferences {
 
     // Tracking
     public var trackingPaused: Bool { didSet { save(trackingPaused, "trackingPaused") } }
+    /// Whether browser URLs and tab metadata are included in activity tracking.
+    public var trackBrowserURLs: Bool { didSet { save(trackBrowserURLs, "trackBrowserURLs") } }
     public var idleThresholdMinutes: Int { didSet { save(idleThresholdMinutes, "idleThresholdMinutes") } }
     public var stripTitles: Bool { didSet { save(stripTitles, "stripTitles") } }
     public var urlHostOnly: Bool { didSet { save(urlHostOnly, "urlHostOnly") } }
@@ -86,6 +88,7 @@ public final class Preferences {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [
+            "trackBrowserURLs": true,
             "idleThresholdMinutes": 5,
             "defaultFocusMinutes": 25,
             "defaultMeetingMinutes": 30,
@@ -113,6 +116,7 @@ public final class Preferences {
             "agentHAPIEnabled": true,
         ])
         trackingPaused = defaults.bool(forKey: "trackingPaused")
+        trackBrowserURLs = defaults.bool(forKey: "trackBrowserURLs")
         idleThresholdMinutes = defaults.integer(forKey: "idleThresholdMinutes")
         stripTitles = defaults.bool(forKey: "stripTitles")
         urlHostOnly = defaults.bool(forKey: "urlHostOnly")

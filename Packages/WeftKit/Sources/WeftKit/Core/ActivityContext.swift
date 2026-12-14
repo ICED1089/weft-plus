@@ -8,13 +8,25 @@ public struct ActivityContext: Hashable, Sendable {
     public var title: String?
     public var url: String?
     public var domain: String?
+    public var browserTabID: String?
+    public var browserWindowID: String?
+    public var browserProfileID: String?
+    public var browserGroupPath: String?
+    public var browserSection: String?
 
-    public init(bundleID: String, appName: String, title: String? = nil, url: String? = nil, domain: String? = nil) {
+    public init(bundleID: String, appName: String, title: String? = nil, url: String? = nil, domain: String? = nil,
+                browserTabID: String? = nil, browserWindowID: String? = nil, browserProfileID: String? = nil,
+                browserGroupPath: String? = nil, browserSection: String? = nil) {
         self.bundleID = bundleID
         self.appName = appName
         self.title = title
         self.url = url
         self.domain = domain ?? url.flatMap(Self.domain(from:))
+        self.browserTabID = browserTabID
+        self.browserWindowID = browserWindowID
+        self.browserProfileID = browserProfileID
+        self.browserGroupPath = browserGroupPath
+        self.browserSection = browserSection
     }
 
     /// Key used to cache AI classifications. Browsers are classified per domain, every other

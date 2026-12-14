@@ -36,7 +36,10 @@ private struct GeneralSettings: View {
             Section {
                 Toggle("Launch Weft at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in LaunchAtLogin.set(enabled) }
-                Toggle("Pause tracking", isOn: $prefs.trackingPaused)
+                Toggle("Track activity automatically", isOn: Binding(
+                    get: { !prefs.trackingPaused },
+                    set: { prefs.trackingPaused = !$0 }
+                ))
             }
             Section {
                 Picker("Language", selection: $language) {
@@ -278,6 +281,11 @@ private struct TrackingSettings: View {
                 }
             } footer: {
                 Text("Meetings and video calls are never counted as away.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Section("Browser tracking") {
+                Toggle("Track active browser tabs", isOn: $prefs.trackBrowserURLs)
+                Text("For Ardia, Weft reads the active tab, URL and nested group path through Ardia's Command Line plugin. Enable it in Ardia → Settings → Plugins. Other supported browsers use macOS Automation.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section("Privacy") {
