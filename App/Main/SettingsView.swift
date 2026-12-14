@@ -36,7 +36,7 @@ private struct PlannerSettings: View {
                     Text(model.applePlanner.remindersAccess.title)
                         .foregroundStyle(model.applePlanner.remindersAccess == .fullAccess ? .green : .secondary)
                 }
-                Text("Send a task to Reminders and update the same reminder later. Weft only changes a reminder when you press Add or Update in Reminders.")
+                Text("Send a task to Reminders and update the same reminder later. Weft updates it when you export the task or mark a linked task complete.")
                     .font(.callout).foregroundStyle(.secondary)
                 if model.applePlanner.remindersAccess == .notRequested {
                     Button("Connect Apple Reminders") {
