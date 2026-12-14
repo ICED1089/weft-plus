@@ -871,6 +871,13 @@ private struct DataSettings: View {
             guard let id, let task = tasks.first(where: { $0.id == id }) else { return "Unassigned" }
             return task.title
         }
+        func priorityName(_ priority: WorkTaskPriority) -> String {
+            switch priority {
+            case .low: "Low"
+            case .medium: "Medium"
+            case .high: "High"
+            }
+        }
 
         var output = """
         # Weft productivity analysis pack
@@ -944,7 +951,8 @@ private struct DataSettings: View {
             }
             output += "\n## Tasks\n\n"
             for task in tasks {
-                output += "- [\(task.isCompleted ? "x" : " ")] \(clean(task.title)) | Project: \(clean(projectName(task.projectID))) | Priority: \(task.priority.rawValue) | Estimate: \(Format.duration(task.estimateSeconds))"
+                output += "- [\(task.isCompleted ? "x" : " ")] \(clean(task.title)) | Project: \(clean(projectName(task.projectID))) | Priority: \(priorityName(task.priority)) | Estimate: \(Format.duration(task.estimateSeconds))"
+                if let parentID = task.parentID { output += " | Parent task: \(clean(taskName(parentID)))" }
                 if let due = task.dueAt { output += " | Due: \(displayDate.string(from: due))" }
                 if let deadline = task.deadlineAt { output += " | Deadline: \(displayDate.string(from: deadline))" }
                 if !task.notes.isEmpty { output += " | Notes: \(clean(task.notes))" }
@@ -952,7 +960,15 @@ private struct DataSettings: View {
             }
             output += "\n## Goals\n\n"
             for goal in goals {
-                output += "- \(clean(goal.title)) | Horizon: \(goal.horizon.title) | Progress: \(goal.progressValue)/\(goal.targetValue) \(clean(goal.unit)) | Status: \(goal.isCompleted ? "complete" : "active")\n"
+                output += "- \(clean(goal.title)) | Horizon: \(goal.horizon.title) | Progress: \(goal.progressValue)/\(goal.targetValue) \(clean(goal.unit)) | Status: \(goal.isCompleted ? "complete" : "active")"
+                if let parentID = goal.parentID, let parent = goals.first(where: { $0.id == parentID }) {
+                    output += " | Parent goal: \(clean(parent.title))"
+                }
+                if let projectID = goal.projectID { output += " | Project: \(clean(projectName(projectID)))" }
+                if let taskID = goal.taskID { output += " | Task: \(clean(taskName(taskID)))" }
+                if let endAt = goal.endAt { output += " | Ends: \(displayDate.string(from: endAt))" }
+                if !goal.details.isEmpty { output += " | Details: \(clean(goal.details))" }
+                output += "\n"
             }
         }
 
