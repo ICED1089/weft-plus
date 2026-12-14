@@ -511,8 +511,8 @@ private struct ScheduleWorkBlockSheet: View {
     let taskTitle: String
     let onSchedule: (Date, Date) -> Void
 
-    @State private var start = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now) ?? .now
-    @State private var end = Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now
+    @State private var start = Calendar.current.date(bySettingMinute: 0, second: 0, of: .now.addingTimeInterval(3600)) ?? .now.addingTimeInterval(3600)
+    @State private var end = Calendar.current.date(bySettingMinute: 0, second: 0, of: .now.addingTimeInterval(7200)) ?? .now.addingTimeInterval(7200)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
