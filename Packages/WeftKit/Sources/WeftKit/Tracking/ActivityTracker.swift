@@ -182,6 +182,7 @@ public final class ActivityTracker {
     }
 
     private func syncArdiaEvents() {
+        if !preferences.trackBrowserURLs { browserCache = nil }
         ardiaEvents.setEnabled(isRunning && !preferences.trackingPaused && preferences.trackBrowserURLs)
     }
 
