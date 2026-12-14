@@ -20,7 +20,7 @@ The selected date range is inclusive. Automatic activity segments are clipped to
 - Window titles are never included in the analysis pack.
 - Project/task/goal export is a current snapshot, not historical state. Task notes are included when this option is enabled.
 - Manual entries are selected by their start date. Their full recorded duration is included if they cross the selected date boundary. Manual notes are included when this option is enabled.
-- Coding-agent export includes top-level agent type, project name and elapsed time. It excludes subagent spans to avoid double-counting. It never includes prompts, responses, session titles, raw folder paths or host names.
+- Coding-agent export includes top-level agent type, project name and elapsed time. It excludes subagent spans to avoid double-counting. Time is summed across sessions, so parallel agents can exceed wall-clock time. It never includes prompts, responses, session titles, raw folder paths or host names.
 - The analysis pack does not include page contents, screenshots, keystrokes or form values.
 - If a local database fetch fails, export stops with an error instead of creating a misleading empty report.
 
