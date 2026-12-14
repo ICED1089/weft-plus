@@ -8,6 +8,8 @@ struct WorkView: View {
     @Query(sort: \WorkTask.createdAt, order: .reverse) private var tasks: [WorkTask]
     @Query private var entries: [WorkTimeEntry]
     @Query(sort: \GoalRecord.createdAt, order: .reverse) private var goals: [GoalRecord]
+    @Query(sort: \WorkTimeBlock.start, order: .forward) private var workBlocks: [WorkTimeBlock]
+    @Query private var reminderLinks: [WorkTaskReminderLink]
 
     init() {
         let since = Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .now
@@ -28,6 +30,8 @@ struct WorkView: View {
     @State private var hasNewTaskDeadline = false
     @State private var newTaskDeadlineAt = Date()
     @State private var showTaskDetails = false
+    @State private var schedulingTaskID: String?
+    @State private var showScheduleSheet = false
     @State private var newGoalTitle = ""
     @State private var newGoalHorizon: GoalHorizon = .weekly
     @State private var selectedParentGoalID: String?
@@ -55,13 +59,40 @@ struct WorkView: View {
                 }
 
                 timerCard
+                if model.applePlanner.isWorking {
+                    ProgressView("Saving to Apple Calendar or Reminders…")
+                        .font(.caption)
+                }
+                if let message = model.applePlanner.lastMessage {
+                    Text(message).font(.callout).foregroundStyle(.secondary)
+                }
+                if let error = model.applePlanner.lastError {
+                    Text(error).font(.callout).foregroundStyle(.red)
+                }
                 goalsSection
                 projectAndTaskCreation
                 taskList
+                scheduledBlocks
                 recentTimeEntries
             }
             .padding(24)
             .frame(maxWidth: 900, alignment: .leading)
+        }
+        .sheet(isPresented: $showScheduleSheet, onDismiss: { schedulingTaskID = nil }) {
+            if let taskID = schedulingTaskID, let task = tasks.first(where: { $0.id == taskID }) {
+                ScheduleWorkBlockSheet(taskTitle: task.title) { start, end in
+                    Task { await model.applePlanner.schedule(taskID: taskID, start: start, end: end) }
+                }
+                .frame(minWidth: 420, minHeight: 300)
+            }
+        }
+        .onChange(of: model.requestedWorkTaskID) { _, taskID in
+            guard let taskID else { return }
+            if let task = tasks.first(where: { $0.id == taskID }) {
+                selectedProjectID = task.projectID
+                selectedTaskID = task.id
+            }
+            model.requestedWorkTaskID = nil
         }
     }
 
@@ -343,18 +374,75 @@ struct WorkView: View {
                                 Text("Estimate: \(Format.duration(task.estimateSeconds))")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
+                            if reminderLinks.contains(where: { $0.taskID == task.id }) {
+                                Label("Reminders linked", systemImage: "checkmark.circle.fill")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            Menu {
+                                Button("Add / Update in Apple Reminders") {
+                                    Task { await model.applePlanner.syncReminder(for: task.id) }
+                                }
+                                Button("Schedule in Apple Calendar…") {
+                                    schedulingTaskID = task.id
+                                    showScheduleSheet = true
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis.circle")
+                            }
+                            .menuStyle(.borderlessButton)
+                            .disabled(model.applePlanner.isWorking)
                             Button("Complete") {
                                 task.completedAt = .now
                                 try? model.container.mainContext.save()
+                                if reminderLinks.contains(where: { $0.taskID == task.id }) {
+                                    Task { await model.applePlanner.syncReminder(for: task.id) }
+                                }
                                 if selectedTaskID == task.id { selectedTaskID = nil }
                             }
                             .buttonStyle(.borderless)
+                            .disabled(model.applePlanner.isWorking)
                         }
                         .padding(.vertical, 8)
                         if task.id != openTasks.last?.id { Divider() }
                     }
                 }
                 .padding(.horizontal, 4)
+            }
+        }
+    }
+
+    private var scheduledBlocks: some View {
+        GroupBox("Scheduled work") {
+            let upcoming = workBlocks.filter { $0.end >= Calendar.current.startOfDay(for: .now) }.prefix(10)
+            if upcoming.isEmpty {
+                Text("Schedule a task to add a work block to Apple Calendar.")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(upcoming), id: \.id) { block in
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(block.title)
+                                Text("\(block.start.formatted(date: .abbreviated, time: .shortened)) – \(block.end.formatted(date: .omitted, time: .shortened))")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(Format.duration(block.duration))
+                                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            if block.isInCalendar {
+                                Image(systemName: "calendar.badge.checkmark")
+                                    .foregroundStyle(.secondary)
+                                    .help("Event created in Apple Calendar")
+                            } else {
+                                Image(systemName: "calendar.badge.exclamationmark")
+                                    .foregroundStyle(.orange)
+                                    .help("Saved locally; not linked to Apple Calendar")
+                            }
+                        }
+                        .padding(.vertical, 7)
+                        Divider()
+                    }
+                }
             }
         }
     }
@@ -440,3 +528,38 @@ private extension WorkTaskPriority {
         }
     }
 }
+
+private struct ScheduleWorkBlockSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let taskTitle: String
+    let onSchedule: (Date, Date) -> Void
+
+    @State private var start = Date.now.addingTimeInterval(3600)
+    @State private var end = Date.now.addingTimeInterval(7200)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Schedule work").font(.title2.weight(.semibold))
+            Text(taskTitle).font(.headline)
+            DatePicker("Start", selection: $start, displayedComponents: [.date, .hourAndMinute])
+            DatePicker("End", selection: $end, displayedComponents: [.date, .hourAndMinute])
+            Text("Weft will create one event in your default Apple Calendar. It will not read your existing events.")
+                .font(.callout).foregroundStyle(.secondary)
+            Spacer()
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Add to Calendar") {
+                    onSchedule(start, end)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+                .disabled(end <= start)
+            }
+        }
+        .padding(24)
+    }
+}
+

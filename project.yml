@@ -39,6 +39,8 @@ targets:
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
         NSAppleEventsUsageDescription: Weft reads the URL of the active browser tab to categorize your time.
+        NSCalendarsWriteOnlyAccessUsageDescription: Weft adds work blocks to your Apple Calendar when you choose to schedule a task.
+        NSRemindersFullAccessUsageDescription: Weft creates and updates reminders for tasks when you choose to sync them.
         NSHumanReadableCopyright: Open source under the MIT license.
         CFBundleURLTypes:
           - CFBundleURLName: me.weishu.Weft

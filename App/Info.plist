@@ -42,6 +42,10 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Weft reads the URL of the active browser tab to categorize your time.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Weft adds work blocks to your Apple Calendar when you choose to schedule a task.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Weft creates and updates reminders for tasks when you choose to sync them.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Open source under the MIT license.</string>
 </dict>
