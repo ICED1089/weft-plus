@@ -83,7 +83,7 @@ public struct FoundationModelsClassifier: AIClassifying {
 
         let session = LanguageModelSession(instructions: ModelPrompts.classifyInstructions(candidates))
         let response = try await session.respond(
-            to: ModelPrompts.classifyPrompt(context, titles: titles), schema: schema, options: GenerationOptions(samplingMode: .greedy)
+            to: ModelPrompts.classifyPrompt(context, titles: titles), schema: schema, options: GenerationOptions(sampling: .greedy)
         )
         let key = try response.content.value(String.self, forProperty: "category")
         let confidence = try response.content.value(String.self, forProperty: "confidence")
