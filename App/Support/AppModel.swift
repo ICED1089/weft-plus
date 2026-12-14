@@ -241,6 +241,7 @@ final class AppModel {
         accessibilityGranted = SystemProbe.isAccessibilityTrusted
         tracker.requestSample(after: 0)
         classifier.refreshAvailability()
+        applePlanner.refreshAccess()
         Task { await refreshNotificationPermission() }
     }
 
