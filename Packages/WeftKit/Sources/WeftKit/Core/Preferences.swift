@@ -17,8 +17,7 @@ public enum ModelProvider: String, CaseIterable, Sendable, Identifiable {
     public var id: String { rawValue }
 }
 
-/// User settings, persisted in UserDefaults and observable from both views and engines.
-@MainActor
+/// Session timing mode. It is a value type and does not need main-actor isolation.
 public enum FocusMode: String, Codable, CaseIterable, Sendable, Identifiable {
     case pomodoro
     case countdown
