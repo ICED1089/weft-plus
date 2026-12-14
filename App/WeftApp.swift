@@ -46,6 +46,13 @@ private struct MenuBarLabel: View {
                 Image(systemName: session.kind.symbol)
                 Text(Format.countdown(session.remaining(at: model.sessions.now)))
                     .monospacedDigit()
+            } else if model.workTimer.activeEntry != nil {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    HStack(spacing: 4) {
+                        Image(systemName: model.workTimer.isPaused ? "pause.circle" : "stopwatch")
+                        Text(Format.duration(model.workTimer.elapsed(at: context.date))).monospacedDigit()
+                    }
+                }
             } else {
                 Image(systemName: model.preferences.trackingPaused ? "pause.circle" : "circle.circle")
             }

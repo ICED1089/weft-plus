@@ -4,13 +4,14 @@ import WeftKit
 import SwiftData
 
 enum Page: String, CaseIterable, Identifiable {
-    case today, reports, review, categories, rules
+    case today, work, reports, review, categories, rules
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .today: String(localized: "Today")
+        case .work: String(localized: "Work")
         case .reports: String(localized: "Reports")
         case .review: String(localized: "Review")
         case .categories: String(localized: "Categories")
@@ -21,6 +22,7 @@ enum Page: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .today: "clock"
+        case .work: "checklist"
         case .reports: "chart.bar.xaxis"
         case .review: "questionmark.bubble"
         case .categories: "square.grid.2x2"
@@ -38,6 +40,7 @@ final class AppModel {
     let ai: ModelRouter
     let classifier: ClassificationService
     let tracker: ActivityTracker
+    let workTimer: WorkTimerEngine
     let sessions: SessionEngine
     let distractionGuard: DistractionGuard
     let timeEntries: TimeEntryService
@@ -70,6 +73,7 @@ final class AppModel {
         classifier = ClassificationService(modelContext: context, ai: ai)
         Maintenance.run(modelContext: context, classifier: classifier)
         tracker = ActivityTracker(modelContext: context, classifier: classifier, preferences: preferences)
+        workTimer = WorkTimerEngine(modelContext: context)
         sessions = SessionEngine(modelContext: context, classifier: classifier)
         distractionGuard = DistractionGuard(preferences: preferences, sessions: sessions, notifier: notifier)
         timeEntries = TimeEntryService(modelContext: context, ai: ai)

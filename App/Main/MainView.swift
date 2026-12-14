@@ -37,6 +37,7 @@ struct MainView: View {
         } detail: {
             switch model.page {
             case .today: DayView()
+            case .work: WorkView()
             case .reports: ReportsView()
             case .review: ReviewView()
             case .categories: CategoriesView()
