@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import SwiftData
@@ -9,10 +10,16 @@ import SwiftData
 public final class WorkTimerEngine {
     public private(set) var activeEntry: WorkTimeEntry?
     @ObservationIgnored private let modelContext: ModelContext
+    @ObservationIgnored private var sleepObserver: NSObjectProtocol?
 
     public init(modelContext: ModelContext) {
         self.modelContext = modelContext
         restoreActiveEntry()
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.pause() }
+        }
     }
 
     public var isPaused: Bool { activeEntry?.isPaused ?? false }
