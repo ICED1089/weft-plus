@@ -20,6 +20,14 @@ struct WorkView: View {
     @State private var newProjectName = ""
     @State private var selectedParentProjectID: String?
     @State private var newTaskTitle = ""
+    @State private var selectedParentTaskID: String?
+    @State private var newTaskPriority: WorkTaskPriority = .medium
+    @State private var newTaskEstimateMinutes = 0.0
+    @State private var hasNewTaskDue = false
+    @State private var newTaskDueAt = Date()
+    @State private var hasNewTaskDeadline = false
+    @State private var newTaskDeadlineAt = Date()
+    @State private var showTaskDetails = false
     @State private var newGoalTitle = ""
     @State private var newGoalHorizon: GoalHorizon = .weekly
     @State private var selectedParentGoalID: String?
@@ -269,8 +277,29 @@ struct WorkView: View {
                         .textFieldStyle(.roundedBorder)
                     Button("Add task", action: addTask)
                         .disabled(newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Text("Tasks support priorities, estimates, due dates and nesting in the data model. The full planner is a later milestone.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    DisclosureGroup("Task details", isExpanded: $showTaskDetails) {
+                        Picker("Parent task", selection: $selectedParentTaskID) {
+                            Text("Top-level task").tag(String?.none)
+                            ForEach(openTasks, id: \.id) { task in
+                                Text(task.title).tag(Optional(task.id))
+                            }
+                        }
+                        Picker("Priority", selection: $newTaskPriority) {
+                            ForEach(WorkTaskPriority.allCases) { priority in
+                                Text(priority.title).tag(priority)
+                            }
+                        }
+                        Stepper("Estimate: \(Int(newTaskEstimateMinutes)) min", value: $newTaskEstimateMinutes, in: 0...1440, step: 15)
+                        Toggle("Set due date", isOn: $hasNewTaskDue)
+                        if hasNewTaskDue {
+                            DatePicker("Due", selection: $newTaskDueAt, displayedComponents: .date)
+                        }
+                        Toggle("Set deadline", isOn: $hasNewTaskDeadline)
+                        if hasNewTaskDeadline {
+                            DatePicker("Deadline", selection: $newTaskDeadlineAt, displayedComponents: .date)
+                        }
+                    }
+                    .font(.caption)
                 }
                 .padding(4)
                 .frame(minWidth: 260, alignment: .leading)
@@ -296,6 +325,14 @@ struct WorkView: View {
                                     Text(task.title).foregroundStyle(.primary)
                                     Text(projectName(task.projectID))
                                         .font(.caption).foregroundStyle(.secondary)
+                                    if let due = task.dueAt {
+                                        Text("Due \(due.formatted(date: .abbreviated, time: .omitted))")
+                                            .font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                    if let deadline = task.deadlineAt {
+                                        Text("Deadline \(deadline.formatted(date: .abbreviated, time: .omitted))")
+                                            .font(.caption2).foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                             .buttonStyle(.plain)
@@ -363,11 +400,22 @@ struct WorkView: View {
     private func addTask() {
         let title = newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
-        let task = WorkTask(title: title, projectID: selectedProjectID)
+        let task = WorkTask(
+            title: title, projectID: selectedProjectID, parentID: selectedParentTaskID,
+            priority: newTaskPriority, estimateSeconds: newTaskEstimateMinutes * 60,
+            dueAt: hasNewTaskDue ? newTaskDueAt : nil,
+            deadlineAt: hasNewTaskDeadline ? newTaskDeadlineAt : nil
+        )
         model.container.mainContext.insert(task)
         try? model.container.mainContext.save()
         selectedTaskID = task.id
+        selectedParentTaskID = nil
         newTaskTitle = ""
+        newTaskPriority = .medium
+        newTaskEstimateMinutes = 0
+        hasNewTaskDue = false
+        hasNewTaskDeadline = false
+        showTaskDetails = false
     }
 
     private func projectName(_ id: String?) -> String {
