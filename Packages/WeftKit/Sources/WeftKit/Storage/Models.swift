@@ -313,6 +313,180 @@ public final class Project {
     }
 }
 
+public enum WorkTaskPriority: Int, Codable, CaseIterable, Sendable, Identifiable {
+    case low = 1
+    case medium = 2
+    case high = 3
+    public var id: Int { rawValue }
+}
+
+public enum GoalHorizon: String, Codable, CaseIterable, Sendable, Identifiable {
+    case daily, weekly, shortTerm, seasonal, longTerm, yearly
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .daily: String(localized: "Daily")
+        case .weekly: String(localized: "Weekly")
+        case .shortTerm: String(localized: "Short-term")
+        case .seasonal: String(localized: "Seasonal")
+        case .longTerm: String(localized: "Long-term")
+        case .yearly: String(localized: "Yearly")
+        }
+    }
+}
+
+public enum WorkTimeEntrySource: String, Codable, Sendable {
+    case manual
+    case suggested
+}
+
+/// User-facing project/folder. Kept separate from the agent repository Project model.
+@Model
+public final class WorkProject {
+    @Attribute(.unique) public var id: String
+    public var name: String
+    public var parentID: String?
+    public var colorHex: String
+    public var createdAt: Date
+    public var archivedAt: Date?
+
+    public init(id: String = UUID().uuidString, name: String, parentID: String? = nil,
+                colorHex: String = "#64748b", createdAt: Date = .now) {
+        self.id = id
+        self.name = name
+        self.parentID = parentID
+        self.colorHex = colorHex
+        self.createdAt = createdAt
+    }
+
+    public var isArchived: Bool { archivedAt != nil }
+}
+
+/// A task supports nesting, priority, estimates, due dates and a separate deadline.
+@Model
+public final class WorkTask {
+    @Attribute(.unique) public var id: String
+    public var title: String
+    public var projectID: String?
+    public var parentID: String?
+    public var priorityRaw: Int
+    public var estimateSeconds: TimeInterval
+    public var dueAt: Date?
+    public var deadlineAt: Date?
+    public var notes: String
+    public var sortOrder: Int
+    public var createdAt: Date
+    public var completedAt: Date?
+
+    public init(id: String = UUID().uuidString, title: String, projectID: String? = nil,
+                parentID: String? = nil, priority: WorkTaskPriority = .medium,
+                estimateSeconds: TimeInterval = 0, dueAt: Date? = nil, deadlineAt: Date? = nil,
+                notes: String = "", sortOrder: Int = 0, createdAt: Date = .now) {
+        self.id = id
+        self.title = title
+        self.projectID = projectID
+        self.parentID = parentID
+        priorityRaw = priority.rawValue
+        self.estimateSeconds = max(0, estimateSeconds)
+        self.dueAt = dueAt
+        self.deadlineAt = deadlineAt
+        self.notes = notes
+        self.sortOrder = sortOrder
+        self.createdAt = createdAt
+    }
+
+    public var priority: WorkTaskPriority {
+        get { WorkTaskPriority(rawValue: priorityRaw) ?? .medium }
+        set { priorityRaw = newValue.rawValue }
+    }
+
+    public var isCompleted: Bool { completedAt != nil }
+}
+
+/// A manual time entry. Automatic activity remains separate until the user approves a suggestion.
+@Model
+public final class WorkTimeEntry {
+    @Attribute(.unique) public var id: String
+    public var projectID: String?
+    public var taskID: String?
+    public var start: Date
+    public var end: Date?
+    public var pausedSeconds: TimeInterval
+    public var pausedAt: Date?
+    public var sourceRaw: String
+    public var note: String
+
+    public init(id: String = UUID().uuidString, projectID: String? = nil, taskID: String? = nil,
+                start: Date = .now, source: WorkTimeEntrySource = .manual, note: String = "") {
+        self.id = id
+        self.projectID = projectID
+        self.taskID = taskID
+        self.start = start
+        self.pausedSeconds = 0
+        self.sourceRaw = source.rawValue
+        self.note = note
+    }
+
+    public var source: WorkTimeEntrySource {
+        get { WorkTimeEntrySource(rawValue: sourceRaw) ?? .manual }
+        set { sourceRaw = newValue.rawValue }
+    }
+
+    public var isOpen: Bool { end == nil }
+    public var isPaused: Bool { end == nil && pausedAt != nil }
+
+    public func duration(at date: Date = .now) -> TimeInterval {
+        let finish = end ?? date
+        let currentPause = pausedAt.map { max(0, finish.timeIntervalSince($0)) } ?? 0
+        return max(0, finish.timeIntervalSince(start) - pausedSeconds - currentPause)
+    }
+}
+
+/// Hierarchical goal. Progress can be manual or rolled up from linked tasks in a later milestone.
+@Model
+public final class GoalRecord {
+    @Attribute(.unique) public var id: String
+    public var title: String
+    public var details: String
+    public var horizonRaw: String
+    public var parentID: String?
+    public var projectID: String?
+    public var taskID: String?
+    public var targetValue: Double
+    public var progressValue: Double
+    public var unit: String
+    public var startAt: Date
+    public var endAt: Date?
+    public var createdAt: Date
+    public var completedAt: Date?
+
+    public init(id: String = UUID().uuidString, title: String, horizon: GoalHorizon,
+                details: String = "", parentID: String? = nil, projectID: String? = nil,
+                taskID: String? = nil, targetValue: Double = 1, progressValue: Double = 0,
+                unit: String = "items", startAt: Date = .now, endAt: Date? = nil) {
+        self.id = id
+        self.title = title
+        self.details = details
+        horizonRaw = horizon.rawValue
+        self.parentID = parentID
+        self.projectID = projectID
+        self.taskID = taskID
+        self.targetValue = max(0, targetValue)
+        self.progressValue = max(0, progressValue)
+        self.unit = unit
+        self.startAt = startAt
+        self.endAt = endAt
+        createdAt = .now
+    }
+
+    public var horizon: GoalHorizon {
+        get { GoalHorizon(rawValue: horizonRaw) ?? .weekly }
+        set { horizonRaw = newValue.rawValue }
+    }
+
+    public var isCompleted: Bool { completedAt != nil || (targetValue > 0 && progressValue >= targetValue) }
+}
+
 /// A finished day of the user's activity, added up (`DayRollup`), so reports over months and
 /// years don't read every segment again. `DaySummaries` keeps them up to date.
 @Model
@@ -378,6 +552,7 @@ public enum WeftSchema {
         ActivitySegment.self, CategoryRecord.self, UserRule.self, AIClassificationRecord.self, SessionRecord.self,
         TimeEntrySummary.self, AgentSession.self, AgentSpan.self, AgentLogCursor.self,
         HAPISessionLink.self, Project.self, DaySummary.self,
+        WorkProject.self, WorkTask.self, WorkTimeEntry.self, GoalRecord.self,
     ]
 
     public static let folderName = "Weft"
