@@ -6,8 +6,14 @@ struct WorkView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \WorkProject.createdAt, order: .forward) private var projects: [WorkProject]
     @Query(sort: \WorkTask.createdAt, order: .reverse) private var tasks: [WorkTask]
-    @Query(sort: \WorkTimeEntry.start, order: .reverse) private var entries: [WorkTimeEntry]
+    @Query private var entries: [WorkTimeEntry]
     @Query(sort: \GoalRecord.createdAt, order: .reverse) private var goals: [GoalRecord]
+
+    init() {
+        let since = Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .now
+        _entries = Query(filter: #Predicate<WorkTimeEntry> { $0.start >= since },
+                         sort: [SortDescriptor(\.start, order: .reverse)])
+    }
 
     @State private var selectedProjectID: String?
     @State private var selectedTaskID: String?

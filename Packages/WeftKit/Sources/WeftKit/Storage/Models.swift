@@ -343,6 +343,7 @@ public enum WorkTimeEntrySource: String, Codable, Sendable {
 /// User-facing project/folder. Kept separate from the agent repository Project model.
 @Model
 public final class WorkProject {
+    #Index<WorkProject>([\.parentID])
     @Attribute(.unique) public var id: String
     public var name: String
     public var parentID: String?
@@ -365,6 +366,7 @@ public final class WorkProject {
 /// A task supports nesting, priority, estimates, due dates and a separate deadline.
 @Model
 public final class WorkTask {
+    #Index<WorkTask>([\.projectID], [\.parentID], [\.completedAt], [\.dueAt], [\.deadlineAt])
     @Attribute(.unique) public var id: String
     public var title: String
     public var projectID: String?
@@ -406,6 +408,7 @@ public final class WorkTask {
 /// A manual time entry. Automatic activity remains separate until the user approves a suggestion.
 @Model
 public final class WorkTimeEntry {
+    #Index<WorkTimeEntry>([\.start], [\.end])
     @Attribute(.unique) public var id: String
     public var projectID: String?
     public var taskID: String?
@@ -445,6 +448,7 @@ public final class WorkTimeEntry {
 /// Hierarchical goal. Progress can be manual or rolled up from linked tasks in a later milestone.
 @Model
 public final class GoalRecord {
+    #Index<GoalRecord>([\.parentID], [\.horizonRaw], [\.endAt])
     @Attribute(.unique) public var id: String
     public var title: String
     public var details: String
