@@ -731,20 +731,38 @@ private struct DataSettings: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var modelContext
     @State private var exportMessage: String?
+    @State private var rangeStart = Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now
+    @State private var rangeEnd = Date.now
+    @State private var includeActivityDetails = false
+    @State private var includeDomains = false
+    @State private var includeTaskAndGoalData = true
+    @State private var includeManualTime = true
 
     private var dataFolder: URL { WeftSchema.dataFolder }
 
     var body: some View {
         Form {
-            Section {
+            Section("Export for ChatGPT and other tools") {
+                DatePicker("From", selection: $rangeStart, displayedComponents: .date)
+                DatePicker("To", selection: $rangeEnd, displayedComponents: .date)
+                Toggle("Include detailed activity timeline", isOn: $includeActivityDetails)
+                Toggle("Include website domains", isOn: $includeDomains)
+                Toggle("Include projects, tasks and goals", isOn: $includeTaskAndGoalData)
+                Toggle("Include manual time entries", isOn: $includeManualTime)
+                Text("The export is created on this Mac. It contains summaries by default. Titles and website domains are optional. Full page contents, screenshots, keystrokes and form values are never included.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Button("Export analysis pack…", action: exportAnalysisPack)
+                    .disabled(rangeEnd < rangeStart)
+                if let exportMessage {
+                    Text(exportMessage).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            Section("Raw activity export") {
                 LabeledContent {
                     Button("Export CSV…", action: exportCSV)
                 } label: {
                     Text("Export all activity")
-                    Text("Every tracked entry with app, title, URL and category.")
-                }
-                if let exportMessage {
-                    Text(exportMessage).font(.callout).foregroundStyle(.secondary)
+                    Text("Every tracked entry with app, title, URL and category. Review this file before sharing.")
                 }
             }
             Section {
@@ -757,6 +775,153 @@ private struct DataSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func exportAnalysisPack() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.nameFieldStringValue = "weft-analysis-pack.md"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        let start = Calendar.current.startOfDay(for: rangeStart)
+        let endDay = Calendar.current.startOfDay(for: rangeEnd)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: endDay) ?? endDay
+        let segmentDescriptor = FetchDescriptor<ActivitySegment>(
+            predicate: #Predicate { $0.end > start && $0.start < end },
+            sortBy: [SortDescriptor(\.start)]
+        )
+        let segments = (try? modelContext.fetch(segmentDescriptor)) ?? []
+        let tasks = includeTaskAndGoalData
+            ? ((try? modelContext.fetch(FetchDescriptor<WorkTask>(sortBy: [SortDescriptor(\.createdAt)]))) ?? [])
+            : []
+        let projects = includeTaskAndGoalData
+            ? ((try? modelContext.fetch(FetchDescriptor<WorkProject>(sortBy: [SortDescriptor(\.createdAt)]))) ?? [])
+            : []
+        let goals = includeTaskAndGoalData
+            ? ((try? modelContext.fetch(FetchDescriptor<GoalRecord>(sortBy: [SortDescriptor(\.createdAt)]))) ?? [])
+            : []
+        let manualEntries = includeManualTime
+            ? ((try? modelContext.fetch(FetchDescriptor<WorkTimeEntry>(
+                predicate: #Predicate { $0.start < end && $0.start >= start },
+                sortBy: [SortDescriptor(\.start)]
+            ))) ?? [])
+            : []
+
+        let iso = ISO8601DateFormatter()
+        let displayDate = DateFormatter()
+        displayDate.dateStyle = .medium
+        displayDate.timeStyle = .short
+        func clean(_ value: String) -> String {
+            value.replacingOccurrences(of: "|", with: "\\|")
+                .replacingOccurrences(of: "\n", with: " ")
+                .replacingOccurrences(of: "\r", with: " ")
+        }
+        func projectName(_ id: String?) -> String {
+            guard let id, let project = projects.first(where: { $0.id == id }) else { return "Unassigned" }
+            return project.name
+        }
+        func taskName(_ id: String?) -> String {
+            guard let id, let task = tasks.first(where: { $0.id == id }) else { return "Unassigned" }
+            return task.title
+        }
+
+        var output = """
+        # Weft productivity analysis pack
+
+        - Period: \(displayDate.string(from: start)) to \(displayDate.string(from: end))
+        - Generated: \(iso.string(from: .now))
+        - Source: local Weft database
+        - Privacy: \(includeActivityDetails ? "detailed activity enabled" : "summary-only activity")
+        - Website domains: \(includeDomains ? "included" : "excluded")
+        - Projects/tasks/goals: \(includeTaskAndGoalData ? "included" : "excluded")
+        - Manual time entries: \(includeManualTime ? "included" : "excluded")
+
+        ## Activity summary
+
+        """
+        var appTotals: [String: TimeInterval] = [:]
+        var categoryTotals: [String: TimeInterval] = [:]
+        for segment in segments {
+            appTotals[segment.appName, default: 0] += segment.duration
+            categoryTotals[model.classifier.category(segment.categoryKey).name, default: 0] += segment.duration
+        }
+        output += "\n### By application\n\n"
+        for (name, seconds) in appTotals.sorted(by: { $0.value > $1.value }) {
+            output += "- \(clean(name)): \(Format.duration(seconds))\n"
+        }
+        output += "\n### By category\n\n"
+        for (name, seconds) in categoryTotals.sorted(by: { $0.value > $1.value }) {
+            output += "- \(clean(name)): \(Format.duration(seconds))\n"
+        }
+        output += "\n- Total observed activity: \(Format.duration(segments.reduce(0) { $0 + $1.duration }))\n"
+
+        if includeActivityDetails {
+            output += "\n## Activity timeline\n\n| Start | End | Duration | App | Category"
+            if includeDomains { output += " | Domain" }
+            output += " |\n|---|---|---:|---|---|"
+            if includeDomains { output += "---|" }
+            output += "\n"
+            for segment in segments {
+                output += "| \(iso.string(from: segment.start)) | \(iso.string(from: segment.end)) | \(Format.duration(segment.duration)) | \(clean(segment.appName)) | \(clean(model.classifier.category(segment.categoryKey).name))"
+                if includeDomains { output += " | \(clean(segment.domain ?? "—"))" }
+                output += " |\n"
+            }
+        } else if includeDomains {
+            var domainTotals: [String: TimeInterval] = [:]
+            for segment in segments {
+                if let domain = segment.domain { domainTotals[domain, default: 0] += segment.duration }
+            }
+            output += "\n### By website domain\n\n"
+            for (domain, seconds) in domainTotals.sorted(by: { $0.value > $1.value }) {
+                output += "- \(clean(domain)): \(Format.duration(seconds))\n"
+            }
+        }
+
+        if includeTaskAndGoalData {
+            output += "\n## Projects\n\n"
+            for project in projects {
+                let parent = project.parentID.flatMap { projects.first(where: { $0.id == $0 })?.name }
+                output += "- \(clean(project.name))\(parent.map { " (under \(clean($0)))" } ?? "")\(project.isArchived ? " [archived]" : "")\n"
+            }
+            output += "\n## Tasks\n\n"
+            for task in tasks {
+                output += "- [\(task.isCompleted ? "x" : " ")] \(clean(task.title)) | Project: \(clean(projectName(task.projectID))) | Priority: \(task.priority.rawValue) | Estimate: \(Format.duration(task.estimateSeconds))"
+                if let due = task.dueAt { output += " | Due: \(displayDate.string(from: due))" }
+                if let deadline = task.deadlineAt { output += " | Deadline: \(displayDate.string(from: deadline))" }
+                if !task.notes.isEmpty { output += " | Notes: \(clean(task.notes))" }
+                output += "\n"
+            }
+            output += "\n## Goals\n\n"
+            for goal in goals {
+                output += "- \(clean(goal.title)) | Horizon: \(goal.horizon.title) | Progress: \(goal.progressValue)/\(goal.targetValue) \(clean(goal.unit)) | Status: \(goal.isCompleted ? "complete" : "active")\n"
+            }
+        }
+
+        if includeManualTime {
+            output += "\n## Manual time entries\n\n| Start | End | Duration | Project | Task | Note |\n|---|---|---:|---|---|---|\n"
+            for entry in manualEntries {
+                let finish = entry.end.map(iso.string(from:)) ?? "In progress"
+                output += "| \(iso.string(from: entry.start)) | \(finish) | \(Format.duration(entry.duration())) | \(clean(projectName(entry.projectID))) | \(clean(taskName(entry.taskID))) | \(clean(entry.note)) |\n"
+            }
+        }
+
+        output += """
+
+        ## Questions for analysis
+
+        1. What patterns are visible in the activity and category totals?
+        2. Where does observed time differ from the projects, tasks and goals?
+        3. Which tasks or goals appear blocked, overdue or under-specified?
+        4. What changes would improve the next planning period?
+        5. Separate evidence from assumptions. Do not infer missing activity.
+
+        """
+        do {
+            try output.write(to: url, atomically: true, encoding: .utf8)
+            exportMessage = "Exported \(segments.count) activity segments, \(tasks.count) tasks and \(manualEntries.count) manual entries."
+        } catch {
+            exportMessage = "Export failed: \(error.localizedDescription)"
+        }
     }
 
     private func exportCSV() {
