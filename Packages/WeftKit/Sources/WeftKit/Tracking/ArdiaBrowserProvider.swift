@@ -45,7 +45,7 @@ enum ArdiaTabSnapshotParser {
             let lhs = $0.element["shown"] as? Bool ?? false
             let rhs = $1.element["shown"] as? Bool ?? false
             return lhs == rhs ? $0.offset < $1.offset : lhs && !rhs
-        }.map(\.element)
+        }.map { $0.element }
 
         for space in orderedSpaces {
             let profileID = space["profile"] as? String
