@@ -393,6 +393,9 @@ struct WorkView: View {
                             Button("Complete") {
                                 task.completedAt = .now
                                 try? model.container.mainContext.save()
+                                if reminderLinks.contains(where: { $0.taskID == task.id }) {
+                                    Task { await model.applePlanner.syncReminder(for: task.id) }
+                                }
                                 if selectedTaskID == task.id { selectedTaskID = nil }
                             }
                             .buttonStyle(.borderless)
