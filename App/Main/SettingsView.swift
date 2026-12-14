@@ -880,7 +880,7 @@ private struct DataSettings: View {
         - Source: local Weft database
         - Privacy: \(includeActivityDetails ? "detailed activity enabled" : "summary-only activity")
         - Website domains: \(includeDomains ? "included" : "excluded")
-        - Projects/tasks/goals: \(includeTaskAndGoalData ? "included" : "excluded")
+        - Projects/tasks/goals: \(includeTaskAndGoalData ? "included (current snapshot, not historical state)" : "excluded")
         - Manual time entries: \(includeManualTime ? "included (selected by start date; full entry duration shown)" : "excluded")
         - Coding-agent activity: \(includeAgentActivity ? "included (agent type, project name and time only)" : "excluded")
 
@@ -997,6 +997,7 @@ private struct DataSettings: View {
                 output += "- \(clean(project)): \(Format.duration(seconds))\n"
             }
             output += "\n- Subagent spans are excluded to avoid double-counting work nested inside a parent session.\n"
+            output += "- Time is summed across top-level sessions; concurrent agents can exceed wall-clock time.\n"
         }
 
         output += """
