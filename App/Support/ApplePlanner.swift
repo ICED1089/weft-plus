@@ -104,7 +104,8 @@ final class ApplePlanner {
     }
 
     /// Pushes one task to Apple Reminders. Pressing the button again updates the same item.
-    /// Weft never reads or imports reminder changes into its task database.
+    /// It reads reminders only to locate a prior export by its Weft URL; it does not import
+    /// reminder changes into local task fields.
     func syncReminder(for taskID: String) async {
         guard !isWorking else { return }
         isWorking = true
