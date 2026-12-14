@@ -62,6 +62,7 @@ struct ActivityList: View {
         return group.first.appName.localizedCaseInsensitiveContains(query)
             || (group.first.domain?.localizedCaseInsensitiveContains(query) ?? false)
             || group.titles.contains { $0.localizedCaseInsensitiveContains(query) }
+            || group.segments.contains { $0.browserGroupPath?.localizedCaseInsensitiveContains(query) ?? false }
     }
 }
 
@@ -85,6 +86,13 @@ private struct ActivityRow: View {
                     Text(titles.count > 1 ? "\(title) (+\(titles.count - 1))" : title)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         .help(titles.prefix(10).joined(separator: "\n"))
+                }
+                let workspaceLabels = group.segments.compactMap { segment -> String? in
+                    guard let path = segment.browserGroupPath else { return segment.browserSection }
+                    return segment.browserSection.map { "\(path) · \($0)" } ?? path
+                }
+                if let workspace = workspaceLabels.first {
+                    Text(workspace).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
                 }
                 if !group.interruptions.isEmpty {
                     let names = group.interruptionNames
