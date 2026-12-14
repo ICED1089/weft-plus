@@ -27,6 +27,11 @@ public final class ActivitySegment {
     public var title: String?
     public var url: String?
     public var domain: String?
+    public var browserTabID: String?
+    public var browserWindowID: String?
+    public var browserProfileID: String?
+    public var browserGroupPath: String?
+    public var browserSection: String?
     public var categoryKey: String
     public var classificationSourceRaw: String
     public var classificationKey: String
@@ -39,6 +44,11 @@ public final class ActivitySegment {
         self.title = context.title
         self.url = context.url
         self.domain = context.domain
+        self.browserTabID = context.browserTabID
+        self.browserWindowID = context.browserWindowID
+        self.browserProfileID = context.browserProfileID
+        self.browserGroupPath = context.browserGroupPath
+        self.browserSection = context.browserSection
         self.categoryKey = categoryKey
         self.classificationSourceRaw = source.rawValue
         self.classificationKey = context.classificationKey
@@ -52,7 +62,9 @@ public final class ActivitySegment {
     public var duration: TimeInterval { end.timeIntervalSince(start) }
 
     public var context: ActivityContext {
-        ActivityContext(bundleID: bundleID, appName: appName, title: title, url: url, domain: domain)
+        ActivityContext(bundleID: bundleID, appName: appName, title: title, url: url, domain: domain,
+                        browserTabID: browserTabID, browserWindowID: browserWindowID, browserProfileID: browserProfileID,
+                        browserGroupPath: browserGroupPath, browserSection: browserSection)
     }
 }
 

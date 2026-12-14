@@ -1,0 +1,38 @@
+name: macOS build and tests
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Show toolchain
+        run: |
+          xcode-select -p
+          swift --version
+          xcodebuild -version
+
+      - name: Run WeftKit tests
+        run: swift test --package-path Packages/WeftKit
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build macOS app
+        run: xcodebuild -project Weft.xcodeproj -scheme Weft -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
