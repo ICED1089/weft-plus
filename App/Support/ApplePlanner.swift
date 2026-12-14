@@ -119,8 +119,13 @@ final class ApplePlanner {
             }
             let reminder = existing ?? EKReminder(eventStore: store)
 
-            guard let calendar = link?.reminderCalendarIdentifier.flatMap(store.calendar(withIdentifier:))
-                    ?? store.defaultCalendarForNewReminders() else {
+            let linkedCalendar: EKCalendar?
+            if let identifier = link?.reminderCalendarIdentifier {
+                linkedCalendar = store.calendar(withIdentifier: identifier)
+            } else {
+                linkedCalendar = nil
+            }
+            guard let calendar = linkedCalendar ?? store.defaultCalendarForNewReminders() else {
                 throw PlannerError.noRemindersList
             }
 
