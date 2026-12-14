@@ -17,7 +17,7 @@
 - Reminders needs full access because Weft updates an existing reminder on subsequent exports.
 - Calendar uses write-only access. Weft creates events in the default calendar but cannot read existing events, inspect availability or choose among calendars.
 - Neither permission is requested at launch. Weft asks only after the user connects the service or performs the matching action.
-- Sync is explicit. Weft does not silently push every task edit or completion to Apple Reminders.
+- Sync is explicit. Weft does not silently push every task edit or completion to Apple Reminders. It reads existing reminders only to find a prior item carrying the task's Weft URL; it does not import reminder changes into local task fields.
 - Calendar blocks are created only when the user presses Add to Calendar.
 - Repeated Reminders export updates one linked reminder. Each new Calendar schedule action creates a new event.
 
