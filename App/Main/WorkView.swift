@@ -76,6 +76,14 @@ struct WorkView: View {
                 .frame(minWidth: 420, minHeight: 300)
             }
         }
+        .onChange(of: model.requestedWorkTaskID) { _, taskID in
+            guard let taskID else { return }
+            if let task = tasks.first(where: { $0.id == taskID }) {
+                selectedProjectID = task.projectID
+                selectedTaskID = task.id
+            }
+            model.requestedWorkTaskID = nil
+        }
     }
 
     private var timerCard: some View {
