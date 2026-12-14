@@ -41,6 +41,7 @@ final class AppModel {
     let classifier: ClassificationService
     let tracker: ActivityTracker
     let workTimer: WorkTimerEngine
+    let applePlanner: ApplePlanner
     let sessions: SessionEngine
     let distractionGuard: DistractionGuard
     let timeEntries: TimeEntryService
@@ -74,6 +75,7 @@ final class AppModel {
         Maintenance.run(modelContext: context, classifier: classifier)
         tracker = ActivityTracker(modelContext: context, classifier: classifier, preferences: preferences)
         workTimer = WorkTimerEngine(modelContext: context)
+        applePlanner = ApplePlanner(modelContext: context)
         sessions = SessionEngine(modelContext: context, classifier: classifier)
         distractionGuard = DistractionGuard(preferences: preferences, sessions: sessions, notifier: notifier)
         timeEntries = TimeEntryService(modelContext: context, ai: ai)
