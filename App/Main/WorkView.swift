@@ -390,6 +390,7 @@ struct WorkView: View {
                                 Image(systemName: "ellipsis.circle")
                             }
                             .menuStyle(.borderlessButton)
+                            .disabled(model.applePlanner.isWorking)
                             Button("Complete") {
                                 task.completedAt = .now
                                 try? model.container.mainContext.save()
@@ -399,6 +400,7 @@ struct WorkView: View {
                                 if selectedTaskID == task.id { selectedTaskID = nil }
                             }
                             .buttonStyle(.borderless)
+                            .disabled(model.applePlanner.isWorking)
                         }
                         .padding(.vertical, 8)
                         if task.id != openTasks.last?.id { Divider() }
