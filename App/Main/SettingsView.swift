@@ -15,11 +15,77 @@ struct SettingsView: View {
             Tab("Sessions", systemImage: "timer") { SessionSettings() }
             Tab("Agents", systemImage: "cpu") { AgentSettings() }
             Tab("Blocker", systemImage: "hand.raised") { BlockerSettings() }
+            Tab("Integrations", systemImage: "calendar") { PlannerSettings() }
             Tab("Data", systemImage: "externaldrive") { DataSettings() }
         }
         .frame(width: 560)
         .frame(minHeight: 460)
         .onAppear { model.refreshPermissions() }
+    }
+}
+
+// MARK: - Integrations
+
+private struct PlannerSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section("Apple Reminders") {
+                LabeledContent("Access") {
+                    Text(model.applePlanner.remindersAccess.title)
+                        .foregroundStyle(model.applePlanner.remindersAccess == .fullAccess ? .green : .secondary)
+                }
+                Text("Send a task to Reminders and update the same reminder later. Weft only changes a reminder when you press Add or Update in Reminders.")
+                    .font(.callout).foregroundStyle(.secondary)
+                if model.applePlanner.remindersAccess == .notRequested {
+                    Button("Connect Apple Reminders") {
+                        Task { await model.applePlanner.connectReminders() }
+                    }
+                    .disabled(model.applePlanner.isWorking)
+                } else if model.applePlanner.remindersAccess == .denied
+                            || model.applePlanner.remindersAccess == .restricted
+                            || model.applePlanner.remindersAccess == .unknown {
+                    Text("Change access in System Settings → Privacy & Security → Reminders.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Apple Calendar") {
+                LabeledContent("Access") {
+                    Text(model.applePlanner.calendarAccess.title)
+                        .foregroundStyle(
+                            model.applePlanner.calendarAccess == .writeOnly
+                                || model.applePlanner.calendarAccess == .fullAccess ? .green : .secondary
+                        )
+                }
+                Text("Weft can create events for scheduled work blocks. It does not read your calendar, list existing events or inspect your availability.")
+                    .font(.callout).foregroundStyle(.secondary)
+                if model.applePlanner.calendarAccess == .notRequested {
+                    Button("Allow Calendar event creation") {
+                        Task { await model.applePlanner.connectCalendar() }
+                    }
+                    .disabled(model.applePlanner.isWorking)
+                } else if model.applePlanner.calendarAccess == .denied
+                            || model.applePlanner.calendarAccess == .restricted
+                            || model.applePlanner.calendarAccess == .unknown {
+                    Text("Change access in System Settings → Privacy & Security → Calendars.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+
+            if model.applePlanner.isWorking {
+                ProgressView("Connecting or saving…")
+            }
+            if let message = model.applePlanner.lastMessage {
+                Text(message).font(.callout).foregroundStyle(.secondary)
+            }
+            if let error = model.applePlanner.lastError {
+                Text(error).font(.callout).foregroundStyle(.red)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { model.applePlanner.refreshAccess() }
     }
 }
 
