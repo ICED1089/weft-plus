@@ -59,6 +59,16 @@ struct WorkView: View {
                 }
 
                 timerCard
+                if model.applePlanner.isWorking {
+                    ProgressView("Saving to Apple Calendar or Reminders…")
+                        .font(.caption)
+                }
+                if let message = model.applePlanner.lastMessage {
+                    Text(message).font(.callout).foregroundStyle(.secondary)
+                }
+                if let error = model.applePlanner.lastError {
+                    Text(error).font(.callout).foregroundStyle(.red)
+                }
                 goalsSection
                 projectAndTaskCreation
                 taskList
