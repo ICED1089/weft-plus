@@ -751,7 +751,7 @@ private struct DataSettings: View {
                 Toggle("Include projects, tasks and goals", isOn: $includeTaskAndGoalData)
                 Toggle("Include manual time entries", isOn: $includeManualTime)
                 Toggle("Include coding-agent time", isOn: $includeAgentActivity)
-                Text("The export is created on this Mac. Activity details and website domains are optional. Window titles, full URLs, page contents, screenshots, keystrokes, form values, agent prompts and responses are never included. Task notes are included with project/task data; manual notes are included with manual time. Agent export includes only agent type, project name and time.")
+                Text("The export is created on this Mac. Activity details and website domains are optional. Window titles, full URLs, page contents, screenshots, keystrokes, form values, agent prompts and responses are never included. Task notes and goal details are included with project/task/goal data; manual notes are included with manual time. Agent export includes only agent type, project name and time.")
                     .font(.callout).foregroundStyle(.secondary)
                 Button("Export analysis pack…", action: exportAnalysisPack)
                     .disabled(rangeEnd < rangeStart)
@@ -964,6 +964,7 @@ private struct DataSettings: View {
                 if let parentID = goal.parentID, let parent = goals.first(where: { $0.id == parentID }) {
                     output += " | Parent goal: \(clean(parent.title))"
                 }
+                output += " | Starts: \(displayDate.string(from: goal.startAt))"
                 if let projectID = goal.projectID { output += " | Project: \(clean(projectName(projectID)))" }
                 if let taskID = goal.taskID { output += " | Task: \(clean(taskName(taskID)))" }
                 if let endAt = goal.endAt { output += " | Ends: \(displayDate.string(from: endAt))" }
