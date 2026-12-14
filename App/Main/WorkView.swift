@@ -400,8 +400,11 @@ struct WorkView: View {
     private func addTask() {
         let title = newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
+        let inheritedProjectID = selectedParentTaskID.flatMap { parentID in
+            tasks.first(where: { $0.id == parentID })?.projectID
+        }
         let task = WorkTask(
-            title: title, projectID: selectedProjectID, parentID: selectedParentTaskID,
+            title: title, projectID: selectedProjectID ?? inheritedProjectID, parentID: selectedParentTaskID,
             priority: newTaskPriority, estimateSeconds: newTaskEstimateMinutes * 60,
             dueAt: hasNewTaskDue ? newTaskDueAt : nil,
             deadlineAt: hasNewTaskDeadline ? newTaskDeadlineAt : nil
