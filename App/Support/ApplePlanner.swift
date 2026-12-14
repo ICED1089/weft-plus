@@ -123,7 +123,7 @@ final class ApplePlanner {
             } else {
                 linkedCalendar = nil
             }
-            guard let calendar = linkedCalendar ?? store.defaultCalendarForNewReminders() else {
+            guard let calendar = existing?.calendar ?? linkedCalendar ?? store.defaultCalendarForNewReminders() else {
                 throw PlannerError.noRemindersList
             }
 
