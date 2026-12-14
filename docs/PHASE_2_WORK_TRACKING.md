@@ -20,7 +20,7 @@
 
 ## Current UI scope
 
-The Work page currently supports top-level and nested project creation, task creation, task completion, goal creation with a parent goal and manual progress increments, plus a task/project stopwatch. The data model already has nested tasks, estimates, due dates and deadlines; their full editing/planner UI is not in this phase.
+The Work page currently supports top-level and nested project creation, tasks with parent tasks, priority, estimates, due dates and deadlines, task completion, hierarchical goals across all six horizons, manual goal progress, and a task/project stopwatch. Full drag-and-drop planning, recurring tasks, richer task editing and calendar integration are later milestones.
 
 ## Verification
 
