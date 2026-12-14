@@ -114,9 +114,7 @@ final class ApplePlanner {
             try await requireRemindersAccess()
             let task = try task(withID: taskID)
             let link = try reminderLink(forTaskID: taskID)
-            let existing = link.flatMap {
-                store.calendarItem(withIdentifier: $0.reminderIdentifier) as? EKReminder
-            }
+            let existing = await existingReminder(forTaskID: taskID, link: link)
             let reminder = existing ?? EKReminder(eventStore: store)
 
             let linkedCalendar: EKCalendar?
@@ -242,6 +240,25 @@ final class ApplePlanner {
             throw PlannerError.calendarAccessRequired
         }
         refreshAccess()
+    }
+
+    /// EventKit's local calendarItemIdentifier can change after a full calendar sync.
+    /// The stable Weft URL is a fallback so a later export can still find the same reminder.
+    private func existingReminder(forTaskID taskID: String, link: WorkTaskReminderLink?) async -> EKReminder? {
+        if let identifier = link?.reminderIdentifier,
+           let reminder = store.calendarItem(withIdentifier: identifier) as? EKReminder {
+            return reminder
+        }
+
+        guard let targetURL = URL(string: "weft://task?id=\(taskID)")?.absoluteString else { return nil }
+        let predicate = store.predicateForReminders(in: nil)
+        let identifier = await withCheckedContinuation { continuation in
+            store.fetchReminders(matching: predicate) { reminders in
+                let match = reminders?.first(where: { $0.url?.absoluteString == targetURL })
+                continuation.resume(returning: match?.calendarItemIdentifier)
+            }
+        }
+        return identifier.flatMap { store.calendarItem(withIdentifier: $0) as? EKReminder }
     }
 
     private func task(withID id: String) throws -> WorkTask {
