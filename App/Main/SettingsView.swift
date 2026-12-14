@@ -749,7 +749,7 @@ private struct DataSettings: View {
                 Toggle("Include website domains", isOn: $includeDomains)
                 Toggle("Include projects, tasks and goals", isOn: $includeTaskAndGoalData)
                 Toggle("Include manual time entries", isOn: $includeManualTime)
-                Text("The export is created on this Mac. It contains summaries by default. Titles and website domains are optional. Full page contents, screenshots, keystrokes and form values are never included.")
+                Text("The export is created on this Mac. It contains summaries by default. Activity details and website domains are optional. Window titles, full URLs, page contents, screenshots, keystrokes and form values are not included.")
                     .font(.callout).foregroundStyle(.secondary)
                 Button("Export analysis pack…", action: exportAnalysisPack)
                     .disabled(rangeEnd < rangeStart)
@@ -801,8 +801,10 @@ private struct DataSettings: View {
             ? ((try? modelContext.fetch(FetchDescriptor<GoalRecord>(sortBy: [SortDescriptor(\.createdAt)]))) ?? [])
             : []
         let manualEntries = includeManualTime
-            ? ((try? modelContext.fetch(FetchDescriptor<WorkTimeEntry>(sortBy: [SortDescriptor(\.start)]))) ?? [])
-                .filter { $0.start < end && ($0.end == nil || $0.end! > start) }
+            ? ((try? modelContext.fetch(FetchDescriptor<WorkTimeEntry>(
+                predicate: #Predicate { $0.start >= start && $0.start < end },
+                sortBy: [SortDescriptor(\.start)]
+            ))) ?? [])
             : []
 
         let iso = ISO8601DateFormatter()
@@ -837,11 +839,17 @@ private struct DataSettings: View {
         ## Activity summary
 
         """
+        func clippedStart(_ segment: ActivitySegment) -> Date { max(start, segment.start) }
+        func clippedEnd(_ segment: ActivitySegment) -> Date { min(end, segment.end) }
+        func clippedDuration(_ segment: ActivitySegment) -> TimeInterval {
+            max(0, clippedEnd(segment).timeIntervalSince(clippedStart(segment)))
+        }
         var appTotals: [String: TimeInterval] = [:]
         var categoryTotals: [String: TimeInterval] = [:]
         for segment in segments {
-            appTotals[segment.appName, default: 0] += segment.duration
-            categoryTotals[model.classifier.category(segment.categoryKey).name, default: 0] += segment.duration
+            let duration = clippedDuration(segment)
+            appTotals[segment.appName, default: 0] += duration
+            categoryTotals[model.classifier.category(segment.categoryKey).name, default: 0] += duration
         }
         output += "\n### By application\n\n"
         for (name, seconds) in appTotals.sorted(by: { $0.value > $1.value }) {
@@ -851,7 +859,7 @@ private struct DataSettings: View {
         for (name, seconds) in categoryTotals.sorted(by: { $0.value > $1.value }) {
             output += "- \(clean(name)): \(Format.duration(seconds))\n"
         }
-        output += "\n- Total observed activity: \(Format.duration(segments.reduce(0) { $0 + $1.duration }))\n"
+        output += "\n- Total observed activity: \(Format.duration(segments.reduce(0) { $0 + clippedDuration($1) }))\n"
 
         if includeActivityDetails {
             output += "\n## Activity timeline\n\n| Start | End | Duration | App | Category"
@@ -860,7 +868,7 @@ private struct DataSettings: View {
             if includeDomains { output += "---|" }
             output += "\n"
             for segment in segments {
-                output += "| \(iso.string(from: segment.start)) | \(iso.string(from: segment.end)) | \(Format.duration(segment.duration)) | \(clean(segment.appName)) | \(clean(model.classifier.category(segment.categoryKey).name))"
+                output += "| \(iso.string(from: clippedStart(segment))) | \(iso.string(from: clippedEnd(segment))) | \(Format.duration(clippedDuration(segment))) | \(clean(segment.appName)) | \(clean(model.classifier.category(segment.categoryKey).name))"
                 if includeDomains { output += " | \(clean(segment.domain ?? "—"))" }
                 output += " |\n"
             }
