@@ -737,6 +737,7 @@ private struct DataSettings: View {
     @State private var includeDomains = false
     @State private var includeTaskAndGoalData = false
     @State private var includeManualTime = false
+    @State private var includeAgentActivity = false
 
     private var dataFolder: URL { WeftSchema.dataFolder }
 
@@ -749,7 +750,8 @@ private struct DataSettings: View {
                 Toggle("Include website domains", isOn: $includeDomains)
                 Toggle("Include projects, tasks and goals", isOn: $includeTaskAndGoalData)
                 Toggle("Include manual time entries", isOn: $includeManualTime)
-                Text("The export is created on this Mac. It contains summaries by default. Activity details and website domains are optional. Window titles, full URLs, page contents, screenshots, keystrokes and form values are not included.")
+                Toggle("Include coding-agent time", isOn: $includeAgentActivity)
+                Text("The export is created on this Mac. Activity details and website domains are optional. Window titles, full URLs, page contents, screenshots, keystrokes, form values, agent prompts and responses are never included. Task notes are included with project/task data; manual notes are included with manual time. Agent export includes only agent type, project name and time.")
                     .font(.callout).foregroundStyle(.secondary)
                 Button("Export analysis pack…", action: exportAnalysisPack)
                     .disabled(rangeEnd < rangeStart)
@@ -790,37 +792,82 @@ private struct DataSettings: View {
             predicate: #Predicate { $0.end > start && $0.start < end },
             sortBy: [SortDescriptor(\.start)]
         )
-        let segments = (try? modelContext.fetch(segmentDescriptor)) ?? []
-        let tasks = includeTaskAndGoalData
-            ? ((try? modelContext.fetch(FetchDescriptor<WorkTask>(sortBy: [SortDescriptor(\.createdAt)]))) ?? [])
-            : []
-        let projects = includeTaskAndGoalData
-            ? ((try? modelContext.fetch(FetchDescriptor<WorkProject>(sortBy: [SortDescriptor(\.createdAt)]))) ?? [])
-            : []
-        let goals = includeTaskAndGoalData
-            ? ((try? modelContext.fetch(FetchDescriptor<GoalRecord>(sortBy: [SortDescriptor(\.createdAt)]))) ?? [])
-            : []
-        let manualEntries = includeManualTime
-            ? ((try? modelContext.fetch(FetchDescriptor<WorkTimeEntry>(
+        guard let segments = try? modelContext.fetch(segmentDescriptor) else {
+            exportMessage = "Export failed: could not read activity data from the local database."
+            return
+        }
+        let tasks: [WorkTask]
+        let projects: [WorkProject]
+        let goals: [GoalRecord]
+        if includeTaskAndGoalData {
+            guard let fetchedTasks = try? modelContext.fetch(FetchDescriptor<WorkTask>(sortBy: [SortDescriptor(\.createdAt)])),
+                  let fetchedProjects = try? modelContext.fetch(FetchDescriptor<WorkProject>(sortBy: [SortDescriptor(\.createdAt)])),
+                  let fetchedGoals = try? modelContext.fetch(FetchDescriptor<GoalRecord>(sortBy: [SortDescriptor(\.createdAt)])) else {
+                exportMessage = "Export failed: could not read project, task or goal data from the local database."
+                return
+            }
+            tasks = fetchedTasks
+            projects = fetchedProjects
+            goals = fetchedGoals
+        } else {
+            tasks = []
+            projects = []
+            goals = []
+        }
+        let manualEntries: [WorkTimeEntry]
+        if includeManualTime {
+            guard let fetchedEntries = try? modelContext.fetch(FetchDescriptor<WorkTimeEntry>(
                 predicate: #Predicate { $0.start >= start && $0.start < end },
                 sortBy: [SortDescriptor(\.start)]
-            ))) ?? [])
-            : []
+            )) else {
+                exportMessage = "Export failed: could not read manual time entries from the local database."
+                return
+            }
+            manualEntries = fetchedEntries
+        } else {
+            manualEntries = []
+        }
+        let agentSpans: [AgentSpan]
+        let agentSessions: [AgentSession]
+        let agentProjects: [Project]
+        if includeAgentActivity {
+            guard let fetchedSpans = try? modelContext.fetch(FetchDescriptor<AgentSpan>(
+                predicate: #Predicate { $0.end > start && $0.start < end },
+                sortBy: [SortDescriptor(\.start)]
+            )),
+            let fetchedSessions = try? modelContext.fetch(FetchDescriptor<AgentSession>()),
+            let fetchedProjects = try? modelContext.fetch(FetchDescriptor<Project>()) else {
+                exportMessage = "Export failed: could not read coding-agent activity from the local database."
+                return
+            }
+            agentSpans = fetchedSpans
+            agentSessions = fetchedSessions
+            agentProjects = fetchedProjects
+        } else {
+            agentSpans = []
+            agentSessions = []
+            agentProjects = []
+        }
 
         let iso = ISO8601DateFormatter()
         let displayDate = DateFormatter()
         displayDate.dateStyle = .medium
         displayDate.timeStyle = .short
+        let periodDate = DateFormatter()
+        periodDate.dateStyle = .medium
+        periodDate.timeStyle = .none
         func clean(_ value: String) -> String {
             value.replacingOccurrences(of: "|", with: "\\|")
                 .replacingOccurrences(of: "\n", with: " ")
                 .replacingOccurrences(of: "\r", with: " ")
         }
         func projectName(_ id: String?) -> String {
+            guard includeTaskAndGoalData else { return "Not included" }
             guard let id, let project = projects.first(where: { $0.id == id }) else { return "Unassigned" }
             return project.name
         }
         func taskName(_ id: String?) -> String {
+            guard includeTaskAndGoalData else { return "Not included" }
             guard let id, let task = tasks.first(where: { $0.id == id }) else { return "Unassigned" }
             return task.title
         }
@@ -828,13 +875,14 @@ private struct DataSettings: View {
         var output = """
         # Weft productivity analysis pack
 
-        - Period: \(displayDate.string(from: start)) to \(displayDate.string(from: end))
+        - Period: \(periodDate.string(from: start)) to \(periodDate.string(from: endDay))
         - Generated: \(iso.string(from: .now))
         - Source: local Weft database
         - Privacy: \(includeActivityDetails ? "detailed activity enabled" : "summary-only activity")
         - Website domains: \(includeDomains ? "included" : "excluded")
         - Projects/tasks/goals: \(includeTaskAndGoalData ? "included" : "excluded")
-        - Manual time entries: \(includeManualTime ? "included" : "excluded")
+        - Manual time entries: \(includeManualTime ? "included (selected by start date; full entry duration shown)" : "excluded")
+        - Coding-agent activity: \(includeAgentActivity ? "included (agent type, project name and time only)" : "excluded")
 
         ## Activity summary
 
@@ -875,7 +923,7 @@ private struct DataSettings: View {
         } else if includeDomains {
             var domainTotals: [String: TimeInterval] = [:]
             for segment in segments {
-                if let domain = segment.domain { domainTotals[domain, default: 0] += segment.duration }
+                if let domain = segment.domain { domainTotals[domain, default: 0] += clippedDuration(segment) }
             }
             output += "\n### By website domain\n\n"
             for (domain, seconds) in domainTotals.sorted(by: { $0.value > $1.value }) {
@@ -916,6 +964,41 @@ private struct DataSettings: View {
             }
         }
 
+        if includeAgentActivity {
+            var intervalsBySession: [String: [DateInterval]] = [:]
+            for span in agentSpans where !span.isSubagent {
+                let clippedStart = max(start, span.start)
+                let clippedEnd = min(end, span.end)
+                guard clippedEnd > clippedStart else { continue }
+                intervalsBySession[span.sessionKey, default: []].append(DateInterval(start: clippedStart, end: clippedEnd))
+            }
+
+            let sessionsByKey = Dictionary(uniqueKeysWithValues: agentSessions.map { ($0.key, $0) })
+            var byAgent: [String: TimeInterval] = [:]
+            var byProject: [String: TimeInterval] = [:]
+            for (sessionKey, intervals) in intervalsBySession {
+                let seconds = AgentMetrics.duration(AgentMetrics.union(intervals))
+                guard seconds > 0 else { continue }
+                let session = sessionsByKey[sessionKey]
+                let agent = session?.flavor ?? "Unknown"
+                let project = session?.projectKey.flatMap { key in
+                    agentProjects.first(where: { $0.key == key })?.name
+                } ?? "Unassigned"
+                byAgent[agent, default: 0] += seconds
+                byProject[project, default: 0] += seconds
+            }
+
+            output += "\n## Coding-agent activity\n\n"
+            for (agent, seconds) in byAgent.sorted(by: { $0.value > $1.value }) {
+                output += "- \(clean(agent)): \(Format.duration(seconds))\n"
+            }
+            output += "\n### By project\n\n"
+            for (project, seconds) in byProject.sorted(by: { $0.value > $1.value }) {
+                output += "- \(clean(project)): \(Format.duration(seconds))\n"
+            }
+            output += "\n- Subagent spans are excluded to avoid double-counting work nested inside a parent session.\n"
+        }
+
         output += """
 
         ## Questions for analysis
@@ -941,7 +1024,10 @@ private struct DataSettings: View {
         panel.nameFieldStringValue = "weft-activity.csv"
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
-        let segments = (try? modelContext.fetch(FetchDescriptor<ActivitySegment>(sortBy: [SortDescriptor(\.start)]))) ?? []
+        guard let segments = try? modelContext.fetch(FetchDescriptor<ActivitySegment>(sortBy: [SortDescriptor(\.start)])) else {
+            exportMessage = String(localized: "Export failed: could not read activity data.")
+            return
+        }
         let iso = ISO8601DateFormatter()
         var csv = "start,end,duration_seconds,app,bundle_id,domain,title,url,category,classification\n"
         for segment in segments {
