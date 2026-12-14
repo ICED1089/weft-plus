@@ -92,6 +92,8 @@ final class ApplePlanner {
     func connectCalendar() async {
         guard !isWorking else { return }
         isWorking = true
+        lastMessage = nil
+        lastError = nil
         defer { isWorking = false }
         do {
             let granted = try await store.requestWriteOnlyAccessToEvents()
@@ -177,6 +179,8 @@ final class ApplePlanner {
     func schedule(taskID: String, start: Date, end: Date) async {
         guard !isWorking else { return }
         isWorking = true
+        lastMessage = nil
+        lastError = nil
         defer { isWorking = false }
 
         do {
