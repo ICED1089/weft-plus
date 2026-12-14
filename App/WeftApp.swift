@@ -95,6 +95,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "dashboard":
             model.showDay()
             model.openDashboard?()
+        case "task":
+            let taskID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "id" }?.value
+            model.showWork(taskID: taskID)
+            model.openDashboard?()
         default: break
         }
     }
