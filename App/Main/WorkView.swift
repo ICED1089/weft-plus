@@ -7,11 +7,18 @@ struct WorkView: View {
     @Query(sort: \WorkProject.createdAt, order: .forward) private var projects: [WorkProject]
     @Query(sort: \WorkTask.createdAt, order: .reverse) private var tasks: [WorkTask]
     @Query(sort: \WorkTimeEntry.start, order: .reverse) private var entries: [WorkTimeEntry]
+    @Query(sort: \GoalRecord.createdAt, order: .reverse) private var goals: [GoalRecord]
 
     @State private var selectedProjectID: String?
     @State private var selectedTaskID: String?
     @State private var newProjectName = ""
+    @State private var selectedParentProjectID: String?
     @State private var newTaskTitle = ""
+    @State private var newGoalTitle = ""
+    @State private var newGoalHorizon: GoalHorizon = .weekly
+    @State private var selectedParentGoalID: String?
+    @State private var newGoalTarget = 1.0
+    @State private var newGoalUnit = "tasks"
 
     private var openTasks: [WorkTask] {
         tasks.filter { !$0.isCompleted && (selectedProjectID == nil || $0.projectID == selectedProjectID) }
@@ -34,6 +41,7 @@ struct WorkView: View {
                 }
 
                 timerCard
+                goalsSection
                 projectAndTaskCreation
                 taskList
                 recentTimeEntries
@@ -123,12 +131,112 @@ struct WorkView: View {
         }
     }
 
+    private var goalsSection: some View {
+        GroupBox("Goals") {
+            VStack(alignment: .leading, spacing: 10) {
+                TextField("Goal title", text: $newGoalTitle)
+                    .textFieldStyle(.roundedBorder)
+                HStack {
+                    Picker("Horizon", selection: $newGoalHorizon) {
+                        ForEach(GoalHorizon.allCases) { horizon in
+                            Text(horizon.title).tag(horizon)
+                        }
+                    }
+                    .frame(maxWidth: 180)
+                    Picker("Parent goal", selection: $selectedParentGoalID) {
+                        Text("Top-level goal").tag(String?.none)
+                        ForEach(goals, id: \.id) { goal in
+                            Text(goal.title).tag(Optional(goal.id))
+                        }
+                    }
+                    .frame(maxWidth: 220)
+                }
+                HStack {
+                    Stepper("Target: \(Int(newGoalTarget))", value: $newGoalTarget, in: 1...1000, step: 1)
+                    TextField("Unit", text: $newGoalUnit).frame(maxWidth: 120)
+                    Button("Add goal", action: addGoal)
+                        .disabled(newGoalTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                  || newGoalUnit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                if goals.isEmpty {
+                    Text("Create daily, weekly, short-term, seasonal, long-term or yearly goals. Goals can be nested.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ForEach(goals, id: \.id) { goal in
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(String(repeating: "  ", count: goalDepth(goal)) + goal.title)
+                                Text("\(goal.horizon.title) · \(Int(goal.progressValue))/\(Int(goal.targetValue)) \(goal.unit)")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if !goal.isCompleted {
+                                Button("+1") {
+                                    goal.progressValue = min(goal.targetValue, goal.progressValue + 1)
+                                    if goal.isCompleted { goal.completedAt = .now }
+                                    try? model.container.mainContext.save()
+                                }
+                                .buttonStyle(.borderless)
+                            } else {
+                                Label("Complete", systemImage: "checkmark.circle.fill")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(4)
+        }
+    }
+
+    private func addGoal() {
+        let title = newGoalTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let unit = newGoalUnit.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, !unit.isEmpty else { return }
+        let goal = GoalRecord(title: title, horizon: newGoalHorizon, parentID: selectedParentGoalID,
+                              targetValue: newGoalTarget, unit: unit)
+        model.container.mainContext.insert(goal)
+        try? model.container.mainContext.save()
+        selectedParentGoalID = nil
+        newGoalTitle = ""
+    }
+
+    private func goalDepth(_ goal: GoalRecord) -> Int {
+        var depth = 0
+        var parentID = goal.parentID
+        var visited = Set<String>()
+        while let id = parentID, depth < 8, visited.insert(id).inserted,
+              let parent = goals.first(where: { $0.id == id }) {
+            depth += 1
+            parentID = parent.parentID
+        }
+        return depth
+    }
+
+    private func projectDepth(_ project: WorkProject) -> Int {
+        var depth = 0
+        var parentID = project.parentID
+        var visited = Set<String>()
+        while let id = parentID, depth < 8, visited.insert(id).inserted,
+              let parent = projects.first(where: { $0.id == id }) {
+            depth += 1
+            parentID = parent.parentID
+        }
+        return depth
+    }
+
     private var projectAndTaskCreation: some View {
         HStack(alignment: .top, spacing: 16) {
             GroupBox("Projects") {
                 VStack(alignment: .leading, spacing: 8) {
                     TextField("Project name", text: $newProjectName)
                         .textFieldStyle(.roundedBorder)
+                    Picker("Parent folder", selection: $selectedParentProjectID) {
+                        Text("Top-level project").tag(String?.none)
+                        ForEach(projects.filter { !$0.isArchived }, id: \.id) { project in
+                            Text(project.name).tag(Optional(project.id))
+                        }
+                    }
                     Button("Add project", action: addProject)
                         .disabled(newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     ForEach(projects.filter { !$0.isArchived }, id: \.id) { project in
@@ -137,7 +245,7 @@ struct WorkView: View {
                             selectedTaskID = nil
                         } label: {
                             HStack {
-                                Text(project.name)
+                                Text(String(repeating: "  ", count: projectDepth(project)) + project.name)
                                 Spacer()
                                 if selectedProjectID == project.id { Image(systemName: "checkmark") }
                             }
@@ -238,10 +346,11 @@ struct WorkView: View {
     private func addProject() {
         let name = newProjectName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
-        let project = WorkProject(name: name)
+        let project = WorkProject(name: name, parentID: selectedParentProjectID)
         model.container.mainContext.insert(project)
         try? model.container.mainContext.save()
         selectedProjectID = project.id
+        selectedParentProjectID = nil
         newProjectName = ""
     }
 
