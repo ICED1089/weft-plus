@@ -3,7 +3,7 @@
 ## Implemented
 
 - Apple Reminders export for an individual task.
-- Repeated export updates the same reminder instead of creating duplicates.
+- Repeated export updates the same reminder instead of creating duplicates. Weft first uses EventKit's local identifier, then falls back to the task's `weft://` URL if a full Calendar sync invalidates that identifier.
 - Task title, notes, due date, priority and completion state are sent to Reminders.
 - The reminder includes a \`weft://task?id=...\` link for returning to the task.
 - Calendar scheduling creates a local WorkTimeBlock and one event in the user's default Apple Calendar.
