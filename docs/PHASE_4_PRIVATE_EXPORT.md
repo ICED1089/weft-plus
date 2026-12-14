@@ -15,7 +15,7 @@
 
 - Activity summary only; detailed timeline is off by default.
 - Website domains are off by default.
-- Project/task/goal and manual time records are on by default, but can be excluded.
+- Project/task/goal and manual time records are off by default and must be explicitly enabled.
 - Window titles and full URLs are not included in the analysis pack.
 - Page contents, screenshots, keystrokes, form values and clipboard contents are not collected or exported.
 - The file is generated locally and saved only to the path the user chooses.
