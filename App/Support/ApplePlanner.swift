@@ -131,7 +131,12 @@ final class ApplePlanner {
             reminder.priority = reminderPriority(for: task.priority)
 
             if let dueAt = task.dueAt {
-                reminder.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day], from: dueAt)
+                var reminderCalendar = Calendar(identifier: .gregorian)
+                reminderCalendar.timeZone = .current
+                var dueComponents = reminderCalendar.dateComponents([.year, .month, .day], from: dueAt)
+                dueComponents.calendar = reminderCalendar
+                dueComponents.timeZone = reminderCalendar.timeZone
+                reminder.dueDateComponents = dueComponents
             } else {
                 reminder.dueDateComponents = nil
             }
