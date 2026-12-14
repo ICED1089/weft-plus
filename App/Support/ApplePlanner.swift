@@ -252,7 +252,7 @@ final class ApplePlanner {
 
         guard let targetURL = URL(string: "weft://task?id=\(taskID)")?.absoluteString else { return nil }
         let predicate = store.predicateForReminders(in: nil)
-        let identifier = await withCheckedContinuation { continuation in
+        let identifier: String? = await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
             store.fetchReminders(matching: predicate) { reminders in
                 let match = reminders?.first(where: { $0.url?.absoluteString == targetURL })
                 continuation.resume(returning: match?.calendarItemIdentifier)
