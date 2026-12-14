@@ -801,10 +801,8 @@ private struct DataSettings: View {
             ? ((try? modelContext.fetch(FetchDescriptor<GoalRecord>(sortBy: [SortDescriptor(\.createdAt)]))) ?? [])
             : []
         let manualEntries = includeManualTime
-            ? ((try? modelContext.fetch(FetchDescriptor<WorkTimeEntry>(
-                predicate: #Predicate { $0.start < end && $0.start >= start },
-                sortBy: [SortDescriptor(\.start)]
-            ))) ?? [])
+            ? ((try? modelContext.fetch(FetchDescriptor<WorkTimeEntry>(sortBy: [SortDescriptor(\.start)]))) ?? [])
+                .filter { $0.start < end && ($0.end == nil || $0.end! > start) }
             : []
 
         let iso = ISO8601DateFormatter()
@@ -880,8 +878,13 @@ private struct DataSettings: View {
         if includeTaskAndGoalData {
             output += "\n## Projects\n\n"
             for project in projects {
-                let parent = project.parentID.flatMap { projects.first(where: { $0.id == $0 })?.name }
-                output += "- \(clean(project.name))\(parent.map { " (under \(clean($0)))" } ?? "")\(project.isArchived ? " [archived]" : "")\n"
+                let parentName: String?
+                if let parentID = project.parentID {
+                    parentName = projects.first(where: { $0.id == parentID })?.name
+                } else {
+                    parentName = nil
+                }
+                output += "- \(clean(project.name))\(parentName.map { " (under \(clean($0)))" } ?? "")\(project.isArchived ? " [archived]" : "")\n"
             }
             output += "\n## Tasks\n\n"
             for task in tasks {
