@@ -19,6 +19,19 @@ public enum ModelProvider: String, CaseIterable, Sendable, Identifiable {
 
 /// User settings, persisted in UserDefaults and observable from both views and engines.
 @MainActor
+public enum FocusMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case pomodoro
+    case countdown
+
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .pomodoro: String(localized: "Pomodoro")
+        case .countdown: String(localized: "Countdown")
+        }
+    }
+}
+
 @Observable
 public final class Preferences {
     @ObservationIgnored private let defaults: UserDefaults
@@ -35,6 +48,11 @@ public final class Preferences {
 
     // Sessions
     public var defaultFocusMinutes: Int { didSet { save(defaultFocusMinutes, "defaultFocusMinutes") } }
+    public var focusMode: FocusMode { didSet { save(focusMode.rawValue, "focusMode") } }
+    public var pomodoroFocusMinutes: Int { didSet { save(pomodoroFocusMinutes, "pomodoroFocusMinutes") } }
+    public var pomodoroShortBreakMinutes: Int { didSet { save(pomodoroShortBreakMinutes, "pomodoroShortBreakMinutes") } }
+    public var pomodoroLongBreakMinutes: Int { didSet { save(pomodoroLongBreakMinutes, "pomodoroLongBreakMinutes") } }
+    public var pomodoroCyclesBeforeLongBreak: Int { didSet { save(pomodoroCyclesBeforeLongBreak, "pomodoroCyclesBeforeLongBreak") } }
     public var defaultMeetingMinutes: Int { didSet { save(defaultMeetingMinutes, "defaultMeetingMinutes") } }
     public var defaultBreakMinutes: Int { didSet { save(defaultBreakMinutes, "defaultBreakMinutes") } }
     public var fullScreenBreak: Bool { didSet { save(fullScreenBreak, "fullScreenBreak") } }
@@ -91,6 +109,11 @@ public final class Preferences {
             "trackBrowserURLs": true,
             "idleThresholdMinutes": 5,
             "defaultFocusMinutes": 25,
+            "focusMode": FocusMode.pomodoro.rawValue,
+            "pomodoroFocusMinutes": 25,
+            "pomodoroShortBreakMinutes": 5,
+            "pomodoroLongBreakMinutes": 15,
+            "pomodoroCyclesBeforeLongBreak": 4,
             "defaultMeetingMinutes": 30,
             "defaultBreakMinutes": 5,
             "fullScreenBreak": true,
@@ -123,6 +146,11 @@ public final class Preferences {
         excludedBundleIDs = defaults.stringArray(forKey: "excludedBundleIDs") ?? []
         excludedDomains = defaults.stringArray(forKey: "excludedDomains") ?? []
         defaultFocusMinutes = defaults.integer(forKey: "defaultFocusMinutes")
+        focusMode = FocusMode(rawValue: defaults.string(forKey: "focusMode") ?? "") ?? .pomodoro
+        pomodoroFocusMinutes = defaults.integer(forKey: "pomodoroFocusMinutes")
+        pomodoroShortBreakMinutes = defaults.integer(forKey: "pomodoroShortBreakMinutes")
+        pomodoroLongBreakMinutes = defaults.integer(forKey: "pomodoroLongBreakMinutes")
+        pomodoroCyclesBeforeLongBreak = max(1, defaults.integer(forKey: "pomodoroCyclesBeforeLongBreak"))
         defaultMeetingMinutes = defaults.integer(forKey: "defaultMeetingMinutes")
         defaultBreakMinutes = defaults.integer(forKey: "defaultBreakMinutes")
         fullScreenBreak = defaults.bool(forKey: "fullScreenBreak")
@@ -156,7 +184,7 @@ public final class Preferences {
 
     public func defaultMinutes(for kind: SessionKind) -> Int {
         switch kind {
-        case .focus: defaultFocusMinutes
+        case .focus: focusMode == .pomodoro ? pomodoroFocusMinutes : defaultFocusMinutes
         case .meeting: defaultMeetingMinutes
         case .breakTime: defaultBreakMinutes
         }
