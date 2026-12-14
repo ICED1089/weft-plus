@@ -14,7 +14,7 @@
 ## Privacy and permissions
 
 - Everything remains local in Weft. Apple Calendar and Reminders may sync their own records through the user's Apple account, but Weft has no backend and sends no data to an external service.
-- Reminders needs full access because Weft updates an existing reminder on subsequent exports.
+- Reminders needs full access because Weft updates existing items and can locate its own prior export if EventKit's local identifier changes.
 - Calendar uses write-only access. Weft creates events in the default calendar but cannot read existing events, inspect availability or choose among calendars.
 - Neither permission is requested at launch. Weft asks only after the user connects the service or performs the matching action.
 - Sync is explicit. Weft does not push ordinary task edits automatically. It updates a linked reminder when you export the task or mark that task complete in Weft. It reads existing reminders only to find a prior item carrying the task's Weft URL; it does not import reminder changes into local task fields.
