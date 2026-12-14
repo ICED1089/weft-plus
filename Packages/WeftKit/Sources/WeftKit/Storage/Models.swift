@@ -445,6 +445,56 @@ public final class WorkTimeEntry {
     }
 }
 
+/// A scheduled work block mirrored to Apple Calendar when the user requests it.
+@Model
+public final class WorkTimeBlock {
+    #Index<WorkTimeBlock>([\.start], [\.taskID])
+    @Attribute(.unique) public var id: String
+    public var taskID: String?
+    public var projectID: String?
+    /// Snapshot so the block remains readable if the task is later deleted.
+    public var title: String
+    public var start: Date
+    public var end: Date
+    public var calendarEventIdentifier: String?
+    public var calendarIdentifier: String?
+    public var createdAt: Date
+
+    public init(id: String = UUID().uuidString, taskID: String? = nil, projectID: String? = nil,
+                title: String, start: Date, end: Date, calendarEventIdentifier: String? = nil,
+                calendarIdentifier: String? = nil, createdAt: Date = .now) {
+        self.id = id
+        self.taskID = taskID
+        self.projectID = projectID
+        self.title = title
+        self.start = start
+        self.end = max(start, end)
+        self.calendarEventIdentifier = calendarEventIdentifier
+        self.calendarIdentifier = calendarIdentifier
+        self.createdAt = createdAt
+    }
+
+    public var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
+    public var isInCalendar: Bool { calendarEventIdentifier != nil }
+}
+
+/// One Apple Reminders item linked to a local task. Sync is explicitly user-triggered.
+@Model
+public final class WorkTaskReminderLink {
+    @Attribute(.unique) public var taskID: String
+    public var reminderIdentifier: String
+    public var reminderCalendarIdentifier: String?
+    public var lastSyncedAt: Date
+
+    public init(taskID: String, reminderIdentifier: String, reminderCalendarIdentifier: String?,
+                lastSyncedAt: Date = .now) {
+        self.taskID = taskID
+        self.reminderIdentifier = reminderIdentifier
+        self.reminderCalendarIdentifier = reminderCalendarIdentifier
+        self.lastSyncedAt = lastSyncedAt
+    }
+}
+
 /// Hierarchical goal. Progress can be manual or rolled up from linked tasks in a later milestone.
 @Model
 public final class GoalRecord {
@@ -557,6 +607,7 @@ public enum WeftSchema {
         TimeEntrySummary.self, AgentSession.self, AgentSpan.self, AgentLogCursor.self,
         HAPISessionLink.self, Project.self, DaySummary.self,
         WorkProject.self, WorkTask.self, WorkTimeEntry.self, GoalRecord.self,
+        WorkTimeBlock.self, WorkTaskReminderLink.self,
     ]
 
     public static let folderName = "Weft"
