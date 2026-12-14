@@ -52,6 +52,7 @@ final class AppModel {
     var page: Page = .today
     /// The day the Today page shows; Reports sets it to drill into a day.
     var day = Calendar.current.startOfDay(for: .now)
+    var requestedWorkTaskID: String?
     /// Set by a view that has access to `openWindow`.
     @ObservationIgnored var openDashboard: (() -> Void)?
     var accessibilityGranted = SystemProbe.isAccessibilityTrusted
@@ -296,5 +297,11 @@ extension AppModel {
     func showDay(_ date: Date = .now) {
         day = Calendar.current.startOfDay(for: date)
         page = .today
+    }
+
+    /// Opens Work and selects a task from an external Calendar or Reminders link.
+    func showWork(taskID: String? = nil) {
+        page = .work
+        requestedWorkTaskID = taskID
     }
 }
