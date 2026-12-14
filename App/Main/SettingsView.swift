@@ -735,8 +735,8 @@ private struct DataSettings: View {
     @State private var rangeEnd = Date.now
     @State private var includeActivityDetails = false
     @State private var includeDomains = false
-    @State private var includeTaskAndGoalData = true
-    @State private var includeManualTime = true
+    @State private var includeTaskAndGoalData = false
+    @State private var includeManualTime = false
 
     private var dataFolder: URL { WeftSchema.dataFolder }
 
